@@ -95,15 +95,18 @@ function getSavedAccounts() {
     return [];
 }
 
-function rememberAccount(name, email) {
+function rememberAccount(name, email, token, user) {
     if (!email) return;
     try {
         let accounts = getSavedAccounts();
         const normEmail = email.trim().toLowerCase();
+        const existing = accounts.find(a => a.email && a.email.toLowerCase() === normEmail);
         accounts = accounts.filter(a => a.email && a.email.toLowerCase() !== normEmail);
         accounts.unshift({
-            name: name || normEmail.split("@")[0],
+            name: name || (existing && existing.name) || normEmail.split("@")[0],
             email: normEmail,
+            token: token || (existing && existing.token) || null,
+            user: user || (existing && existing.user) || null,
             lastLogin: new Date().toISOString()
         });
         accounts = accounts.slice(0, 8);
@@ -128,7 +131,44 @@ function removeSavedAccount(email, ev) {
     }
 }
 
-function selectSavedAccount(email) {
+async function selectSavedAccount(email) {
+    const normEmail = (email || "").trim().toLowerCase();
+    const loginMessage = document.getElementById("loginMessage");
+
+    let accounts = getSavedAccounts();
+    const acc = accounts.find(a => a.email && a.email.toLowerCase() === normEmail);
+
+    if (loginMessage) {
+        loginMessage.textContent = `Signing in as ${normEmail}...`;
+        loginMessage.style.color = "#C6FF00";
+    }
+
+    if (acc && acc.token) {
+        try {
+            authToken = acc.token;
+            localStorage.setItem("aeriva_token", acc.token);
+            localStorage.setItem("aeriva_user_email", acc.email);
+            if (acc.user) {
+                currentUser = acc.user;
+                localStorage.setItem("aeriva_user", JSON.stringify(acc.user));
+            }
+            await loadDashboard();
+            if (loginMessage) loginMessage.textContent = "";
+            return;
+        } catch (err) {
+            console.warn("Direct token sign-in failed, launching Google OAuth:", err);
+            acc.token = null;
+            localStorage.setItem("aeriva_saved_accounts", JSON.stringify(accounts));
+        }
+    }
+
+    promptGoogleSignIn();
+}
+
+function promptGoogleSignIn() {
+    const googleWrapper = document.getElementById("googleSignInWrapper");
+    if (googleWrapper) googleWrapper.classList.remove("hidden");
+
     if (window.google && window.google.accounts && window.google.accounts.id) {
         try {
             google.accounts.id.prompt((notification) => {
@@ -136,16 +176,16 @@ function selectSavedAccount(email) {
                     triggerGoogleButton("#googleSignInBtn");
                 }
             });
+            return;
         } catch (e) {
-            triggerGoogleButton("#googleSignInBtn");
+            console.warn("Google One Tap prompt error:", e);
         }
-    } else {
-        triggerGoogleButton("#googleSignInBtn");
     }
+    triggerGoogleButton("#googleSignInBtn");
 }
 
 function toggleDirectLoginForm() {
-    triggerGoogleButton("#googleSignInBtn");
+    promptGoogleSignIn();
 }
 
 function triggerGoogleButton(containerSelector) {
@@ -156,6 +196,7 @@ function triggerGoogleButton(containerSelector) {
             btn.click();
             return;
         }
+        container.classList.remove("hidden");
     }
     if (window.google && window.google.accounts && window.google.accounts.id) {
         google.accounts.id.prompt();
@@ -175,16 +216,19 @@ function renderSavedAccounts() {
         const cachedEmail = localStorage.getItem("aeriva_user_email") || localStorage.getItem("aeriva_last_email");
         const cachedUserStr = localStorage.getItem("aeriva_user");
         let cachedName = "";
+        let cachedUser = null;
         if (cachedUserStr) {
             try {
-                const u = JSON.parse(cachedUserStr);
-                cachedName = u.name || "";
+                cachedUser = JSON.parse(cachedUserStr);
+                cachedName = cachedUser.name || "";
             } catch (e) {}
         }
         if (cachedEmail) {
             accounts = [{
                 name: cachedName || cachedEmail.split("@")[0],
                 email: cachedEmail.trim().toLowerCase(),
+                token: localStorage.getItem("aeriva_token") || null,
+                user: cachedUser,
                 lastLogin: new Date().toISOString()
             }];
             localStorage.setItem("aeriva_saved_accounts", JSON.stringify(accounts));
@@ -201,35 +245,45 @@ function renderSavedAccounts() {
     container.classList.remove("hidden");
     if (googleWrapper) googleWrapper.classList.add("hidden");
 
-    list.innerHTML = accounts.map(acc => {
-        const initial = (acc.name || acc.email || "K")[0].toUpperCase();
+    // 1. Render all account cards cleanly in a list (each account is 1 consolidated card)
+    const accountsHtml = accounts.map(acc => {
+        const initial = (acc.name || acc.email || "U")[0].toUpperCase();
         const cleanName = typeof escapeHTML === "function" ? escapeHTML(acc.name || acc.email) : (acc.name || acc.email);
         const cleanEmail = typeof escapeHTML === "function" ? escapeHTML(acc.email) : acc.email;
+        const safeEmailParam = encodeURIComponent(acc.email).replace(/'/g, "%27");
         return `
-            <div class="saved-account-card" onclick="selectSavedAccount('${acc.email}')" title="Continue as ${cleanName}">
-                <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="saved-account-card" onclick="selectSavedAccount(decodeURIComponent('${safeEmailParam}'))" title="Continue as ${cleanName}">
+                <div class="saved-account-left">
                     <div class="saved-account-avatar">${initial}</div>
                     <div class="saved-account-title-wrap">
-                        <span class="saved-account-kicker">Continue</span>
-                        <span class="saved-account-name">as ${cleanName}</span>
+                        <span class="saved-account-name">${cleanName}</span>
+                        <span class="saved-account-email">${cleanEmail}</span>
                     </div>
                 </div>
-                <span class="box-icon">□</span>
-            </div>
-            <div class="email-chip-sun" onclick="selectSavedAccount('${acc.email}')" title="Sign in as ${cleanEmail}">
-                <span class="box-icon">□</span>
-                <span>${cleanEmail}</span>
-            </div>
-            <div class="add-account-chip-pink" onclick="toggleDirectLoginForm()" title="Sign in with another Google account">
-                <span class="box-icon">□</span>
-                <span>Add account</span>
-            </div>
-            <div class="auth-trust-line">
-                <span class="box-icon">□</span>
-                <span>Protected by Google OAuth 2.0</span>
+                <div class="saved-account-actions">
+                    <span class="saved-account-sign-btn">Continue →</span>
+                    <button type="button" class="saved-account-remove-btn" onclick="removeSavedAccount(decodeURIComponent('${safeEmailParam}'), event)" title="Remove account from device" aria-label="Remove account">×</button>
+                </div>
             </div>
         `;
     }).join("");
+
+    // 2. Render "Add account" button and trust line ONCE at the bottom of the list!
+    list.innerHTML = `
+        <div class="saved-accounts-items">
+            ${accountsHtml}
+        </div>
+        <div class="saved-accounts-actions-bottom">
+            <button type="button" class="add-account-chip-pink" onclick="promptGoogleSignIn()" title="Sign in with another Google account">
+                <span class="box-icon">□</span>
+                <span>Add account</span>
+            </button>
+            <div class="auth-trust-line">
+                <span class="box-icon">□</span>
+                <span>Protected by Google OAuth 2.0 · FASTAPI BACKEND SECURE ENCRYPTED</span>
+            </div>
+        </div>
+    `;
 
     // Hide manual form completely
     const form = document.getElementById("loginForm");
