@@ -42,7 +42,17 @@
                 orientation: 'vertical',
                 smoothWheel: true,
                 touchMultiplier: 1.5,
+                prevent: (node) => {
+                    return !node ||
+                           node.classList.contains('modal') ||
+                           node.classList.contains('modal-card') ||
+                           node.closest('.modal') !== null ||
+                           node.closest('.modal-card') !== null ||
+                           node.hasAttribute('data-lenis-prevent') ||
+                           node.closest('[data-lenis-prevent]') !== null;
+                }
             });
+            window.aerivaLenis = lenis;
 
             function raf(time) {
                 lenis.raf(time);
@@ -61,6 +71,40 @@
         } catch (e) {
             console.warn('[AERIVA Anim] Lenis init failed:', e);
         }
+    }
+
+    // Modal Scroll Isolation & Background Lock
+    function initModalScrollLock() {
+        function checkModals() {
+            const openModal = document.querySelector('.modal:not(.hidden)');
+            if (openModal) {
+                document.body.classList.add('modal-open');
+                if (lenis) lenis.stop();
+            } else {
+                document.body.classList.remove('modal-open');
+                if (lenis) lenis.start();
+            }
+        }
+
+        const observer = new MutationObserver(checkModals);
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+
+        // Ensure all modals have data-lenis-prevent and stop wheel bubbling
+        const applyToModals = () => {
+            document.querySelectorAll('.modal, .modal-card').forEach(el => {
+                el.setAttribute('data-lenis-prevent', 'true');
+                if (!el._hasWheelStop) {
+                    el._hasWheelStop = true;
+                    el.addEventListener('wheel', (e) => {
+                        e.stopPropagation();
+                    }, { passive: true });
+                }
+            });
+        };
+
+        applyToModals();
+        setTimeout(applyToModals, 500);
+        checkModals();
     }
 
     // -----------------------------------------------------------------------
@@ -426,6 +470,7 @@
         console.log(`  GSAP: ${hasGSAP ? '✓' : '✗'}, ScrollTrigger: ${hasScrollTrigger ? '✓' : '✗'}, Lenis: ${hasLenis ? '✓' : '✗'}`);
 
         initSmoothScroll();
+        initModalScrollLock();
         playPageIntro();
         initCardTilt();
         initButtonPress();

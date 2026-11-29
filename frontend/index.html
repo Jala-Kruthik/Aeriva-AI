@@ -13,7 +13,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=18.0">
+    <link rel="stylesheet" href="/static/style.css?v=19.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=14.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1911,8 +1911,8 @@
         <!-- =====================================================
              DELETE ACCOUNT CONFIRMATION MODAL
         ===================================================== -->
-        <div id="deleteAccountConfirmModal" class="modal hidden" aria-hidden="true" style="z-index: 100;">
-            <div class="modal-card danger-modal-card" role="dialog" aria-modal="true">
+        <div id="deleteAccountConfirmModal" class="modal hidden" aria-hidden="true" style="z-index: 100;" data-lenis-prevent>
+            <div class="modal-card danger-modal-card" role="dialog" aria-modal="true" data-lenis-prevent>
                 <button class="modal-close" type="button" onclick="closeDeleteAccountConfirmModal()" aria-label="Close">×</button>
                 <div class="danger-badge" style="display: inline-block; margin-bottom: 8px;">⚠️ FINAL CONFIRMATION</div>
                 <h3 style="font-family: var(--font-display); font-size: 26px; color: #FFF; margin: 4px 0 10px;">Are you absolutely sure?</h3>
@@ -1965,9 +1965,9 @@
      MULTI-ITEM FOOD LOGGING MODAL
 ===================================================== -->
 
-<div id="foodModal" class="modal hidden" aria-hidden="true">
+<div id="foodModal" class="modal hidden" aria-hidden="true" data-lenis-prevent>
 
-    <div class="modal-card food-modal-card" role="dialog" aria-modal="true" aria-labelledby="foodModalTitle">
+    <div class="modal-card food-modal-card" role="dialog" aria-modal="true" aria-labelledby="foodModalTitle" data-lenis-prevent>
 
         <button
             class="modal-close"
@@ -2123,9 +2123,9 @@
 <!-- =====================================================
      EXERCISE MODE INTERACTIVE POPUP MODAL
 ===================================================== -->
-<div id="exerciseModePopupModal" class="modal hidden" aria-hidden="true" style="z-index: 60;">
+<div id="exerciseModePopupModal" class="modal hidden" aria-hidden="true" style="z-index: 60;" data-lenis-prevent>
 
-    <div class="modal-card exercise-popup-card" role="dialog" aria-modal="true">
+    <div class="modal-card exercise-popup-card" role="dialog" aria-modal="true" data-lenis-prevent>
 
         <button
             class="modal-close"
@@ -2277,9 +2277,9 @@
 <!-- =====================================================
      EXERCISE FORM GUIDE & ILLUSTRATION MODAL
 ===================================================== -->
-<div id="exerciseGuideModal" class="modal hidden" aria-hidden="true" style="z-index: 55;">
+<div id="exerciseGuideModal" class="modal hidden" aria-hidden="true" style="z-index: 55;" data-lenis-prevent>
 
-    <div class="modal-card glass-panel" role="dialog" aria-modal="true" style="width: min(600px, 94%); max-height: min(820px, 92vh);">
+    <div class="modal-card glass-panel" role="dialog" aria-modal="true" style="width: min(600px, 94%); max-height: min(820px, 92vh);" data-lenis-prevent>
 
         <button
             class="modal-close"
@@ -2332,9 +2332,9 @@
      WATER LOGGING MODAL
 ===================================================== -->
 
-<div id="waterModal" class="modal hidden" aria-hidden="true">
+<div id="waterModal" class="modal hidden" aria-hidden="true" data-lenis-prevent>
 
-    <div class="modal-card glass-panel" role="dialog" aria-modal="true">
+    <div class="modal-card glass-panel" role="dialog" aria-modal="true" data-lenis-prevent>
 
         <button
             class="modal-close"
@@ -2411,9 +2411,9 @@
      NIGHTTIME STEP TRACKER MODAL
 ===================================================== -->
 
-<div id="stepModal" class="modal hidden" aria-hidden="true">
+<div id="stepModal" class="modal hidden" aria-hidden="true" data-lenis-prevent>
 
-    <div class="modal-card glass-panel" role="dialog" aria-modal="true">
+    <div class="modal-card glass-panel" role="dialog" aria-modal="true" data-lenis-prevent>
 
         <button
             class="modal-close"
@@ -2477,9 +2477,9 @@
      EDIT ROUTINE MODAL
 ===================================================== -->
 
-<div id="routineModal" class="modal hidden" aria-hidden="true">
+<div id="routineModal" class="modal hidden" aria-hidden="true" data-lenis-prevent>
 
-    <div class="modal-card glass-panel routine-modal-card" role="dialog" aria-modal="true" aria-labelledby="routineModalTitle">
+    <div class="modal-card glass-panel routine-modal-card" role="dialog" aria-modal="true" aria-labelledby="routineModalTitle" data-lenis-prevent>
 
         <button
             class="modal-close"
@@ -2656,13 +2656,13 @@
 </div>
 
 
-<script src="/static/app.js?v=18.0"></script>
+<script src="/static/app.js?v=19.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
 <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
-<script src="/static/aeriva-animations.js?v=18.0" defer></script>
-<script src="/static/aeriva-3d.js?v=18.0" defer></script>
+<script src="/static/aeriva-animations.js?v=19.0" defer></script>
+<script src="/static/aeriva-3d.js?v=19.0" defer></script>
 
 </body>
 </html>

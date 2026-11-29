@@ -2158,18 +2158,27 @@ label {
 /* --------------------------------------------------------------------------
    10. MODALS & DIALOGS
    -------------------------------------------------------------------------- */
+body.modal-open {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(11, 11, 15, 0.65);
+  background: rgba(11, 11, 15, 0.75);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 16px;
-  z-index: 100;
+  padding: 24px 16px;
+  z-index: 1000;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
 }
 
 .modal-card {
+  margin: auto;
   background: var(--white);
   border: var(--border-thick);
   border-radius: var(--radius-lg);
@@ -2177,8 +2186,10 @@ label {
   padding: 24px;
   max-width: 540px;
   width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
+  max-height: 90vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
   position: relative;
 }
 
