@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <rect x="5" y="5" width="150" height="150" rx="32" ry="32" fill="#C6FF00" stroke="#0B0B0F" stroke-width="3.5" />
+  <g transform="translate(80, 80) rotate(-35)">
+    <!-- Ink Bar 10px tall -->
+    <rect x="-46" y="-5" width="92" height="10" rx="2" fill="#0B0B0F" />
+    <!-- Left Flare Inner Plate -->
+    <rect x="-38" y="-26" width="12" height="52" rx="3" fill="#FF4D2E" stroke="#0B0B0F" stroke-width="2.5" />
+    <!-- Left Ink Outer Plate (16x68, r=4) -->
+    <rect x="-54" y="-34" width="16" height="68" rx="4" fill="#0B0B0F" />
+    <!-- Right Flare Inner Plate -->
+    <rect x="26" y="-26" width="12" height="52" rx="3" fill="#FF4D2E" stroke="#0B0B0F" stroke-width="2.5" />
+    <!-- Right Ink Outer Plate (16x68, r=4) -->
+    <rect x="38" y="-34" width="16" height="68" rx="4" fill="#0B0B0F" />
+  </g>
+</svg>

@@ -11,7 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="/static/style.css?v=17.0">
+    <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
+    <link rel="alternate icon" href="/static/favicon.ico">
+    <link rel="stylesheet" href="/static/style.css?v=18.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=14.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -77,10 +79,16 @@
         <!-- LEFT COLUMN: GRAND HERO STAGE WITH DISAPPEARING KINETIC TEXT -->
         <div class="stage-hero-content">
 
-            <!-- TOP BRAND LOCKUP (MOCKUP 1) -->
+            <!-- TOP BRAND LOCKUP: OPTION 2 BARBELL A + WORDMARK + STICKER + TAGLINE -->
             <div class="brand-lockup-volt">
-                <div class="volt-badge-a">A</div>
-                <div class="volt-brand-name">AERIVA<br>AI</div>
+                <img src="/static/assets/logo-option2-barbell-a.svg" alt="AERIVA Logo" class="volt-badge-logo" id="authBrandLogoImg" />
+                <div class="brand-title-wrap">
+                    <div class="brand-wordmark-row">
+                        <span class="brand-wordmark-anton">AERIVA</span>
+                        <span class="brand-ai-sticker">AI</span>
+                    </div>
+                    <span class="brand-tagline-mono">TRAIN SMART. EAT SMART. WIN.</span>
+                </div>
             </div>
 
             <!-- FLOATING TILTED LVL UP STICKER -->
@@ -543,9 +551,7 @@
         <!-- HEADER -->
         <header class="hud-header">
             <div class="brand-mini">
-                <div class="brand-mark small">
-                    A
-                </div>
+                <img src="/static/assets/logo-option2-barbell-a.svg" alt="AERIVA AI" class="hud-brand-icon" id="hudBrandLogoImg" />
                 <div>
                     <p class="eyebrow">
                         AERIVA HEALTH DASHBOARD
@@ -1482,7 +1488,24 @@
                                 <span class="side-heading-indicator">VIEW</span>
                             </button>
 
-                            <!-- SIDE HEADING 4: DELETE ACCOUNT -->
+                            <!-- SIDE HEADING 4: BRAND IDENTITY & LOGOS -->
+                            <button
+                                type="button"
+                                id="accNavBtn-branding"
+                                class="account-side-heading"
+                                onclick="switchAccountSection('branding')"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="accSection-branding">
+                                <div class="side-heading-icon volt">🎨</div>
+                                <div class="side-heading-text">
+                                    <span class="side-heading-title">Brand Identity &amp; Logos</span>
+                                    <span class="side-heading-desc">Barbell A, Dumbbell &amp; Kettlebell SVGs</span>
+                                </div>
+                                <span class="side-heading-indicator">BRAND</span>
+                            </button>
+
+                            <!-- SIDE HEADING 5: DELETE ACCOUNT -->
                             <button
                                 type="button"
                                 id="accNavBtn-danger"
@@ -1776,7 +1799,91 @@
                         </div>
 
                         <!-- =====================================================
-                             OPTION 4 WORKSPACE: DANGER ZONE / DELETE ACCOUNT
+                             OPTION 4 WORKSPACE: BRAND IDENTITY & LOGO OPTIONS
+                        ===================================================== -->
+                        <div id="accSection-branding" class="account-section-panel hidden" role="tabpanel" aria-labelledby="accNavBtn-branding">
+                            <section class="glass-panel account-panel">
+                                <div class="account-panel-header">
+                                    <span class="icon-chip volt">🎨</span>
+                                    <div>
+                                        <p class="section-kicker">04 / BRAND SYSTEM &amp; LOGOMARKS</p>
+                                        <h3>Official AERIVA AI Branding</h3>
+                                    </div>
+                                </div>
+                                <p class="account-panel-sub">
+                                    Stadium Broadcast visual identity system. Select your preferred active brand mark to customize the app interface, or download clean high-resolution vector SVGs.
+                                </p>
+
+                                <!-- 3 LOGO OPTIONS GRID -->
+                                <div class="brand-showcase-grid">
+
+                                    <!-- OPTION 1: DUMBBELL BADGE -->
+                                    <div class="brand-logo-card" id="brandCard-1">
+                                        <div class="brand-preview-wrap">
+                                            <img src="/static/assets/logo-option1-dumbbell.svg" alt="Option 1: Dumbbell Badge" class="brand-preview-svg" />
+                                        </div>
+                                        <h4 class="brand-badge-title">Dumbbell Badge</h4>
+                                        <span class="brand-badge-kicker">OPTION 1</span>
+                                        <p class="brand-badge-specs">
+                                            Rounded square in volt #C6FF00 with 2.5px ink border. Dumbbell rotated -35° with ink bar (10px), ink outer plates (16x68, r=4), and flare #FF4D2E inner plates.
+                                        </p>
+                                        <div class="brand-card-actions">
+                                            <button type="button" class="brand-action-btn primary" id="brandSelectBtn-1" onclick="switchBrandLogo(1)">SET ACTIVE</button>
+                                            <a href="/static/assets/logo-option1-dumbbell.svg" download="aeriva-logo-dumbbell.svg" class="brand-action-btn secondary">SVG ⤓</a>
+                                        </div>
+                                    </div>
+
+                                    <!-- OPTION 2: BARBELL A (RECOMMENDED) -->
+                                    <div class="brand-logo-card selected" id="brandCard-2">
+                                        <div class="brand-preview-wrap">
+                                            <img src="/static/assets/logo-option2-barbell-a.svg" alt="Option 2: Barbell A" class="brand-preview-svg" />
+                                        </div>
+                                        <h4 class="brand-badge-title">Barbell A</h4>
+                                        <span class="brand-badge-kicker">OPTION 2 · RECOMMENDED</span>
+                                        <p class="brand-badge-specs">
+                                            Ink rounded square with bold volt "A" chevron (14px). Crossbar is a paper barbell bar (8px) extending past legs, with tall flare plates (11x48) and short volt plates (9x28).
+                                        </p>
+                                        <div class="brand-card-actions">
+                                            <button type="button" class="brand-action-btn primary active-choice" id="brandSelectBtn-2" onclick="switchBrandLogo(2)">✓ CURRENT ACTIVE</button>
+                                            <a href="/static/assets/logo-option2-barbell-a.svg" download="aeriva-logo-barbell-a.svg" class="brand-action-btn secondary">SVG ⤓</a>
+                                        </div>
+                                    </div>
+
+                                    <!-- OPTION 3: KETTLEBELL PULSE -->
+                                    <div class="brand-logo-card" id="brandCard-3">
+                                        <div class="brand-preview-wrap">
+                                            <img src="/static/assets/logo-option3-kettlebell.svg" alt="Option 3: Kettlebell Pulse" class="brand-preview-svg" />
+                                        </div>
+                                        <h4 class="brand-badge-title">Kettlebell Pulse</h4>
+                                        <span class="brand-badge-kicker">OPTION 3</span>
+                                        <p class="brand-badge-specs">
+                                            Paper rounded square with 2.5px ink border. Ink kettlebell handle (10px, round caps) over flare circle body (r=44, 4px border) with heartbeat pulse line (5px).
+                                        </p>
+                                        <div class="brand-card-actions">
+                                            <button type="button" class="brand-action-btn primary" id="brandSelectBtn-3" onclick="switchBrandLogo(3)">SET ACTIVE</button>
+                                            <a href="/static/assets/logo-option3-kettlebell.svg" download="aeriva-logo-kettlebell.svg" class="brand-action-btn secondary">SVG ⤓</a>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                                <!-- FULL HORIZONTAL BRAND LOCKUP -->
+                                <div class="full-logo-banner-card">
+                                    <img src="/static/assets/aeriva-full-logo.svg" alt="AERIVA AI Official Wordmark &amp; Lockup" class="full-logo-img" />
+                                    <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: 100%;">
+                                        <a href="/static/assets/aeriva-full-logo.svg" download="aeriva-full-brand-lockup.svg" class="neon-button primary" style="font-size: 11px; padding: 8px 18px;">
+                                            ⤓ DOWNLOAD FULL WORDMARK VECTOR (.SVG)
+                                        </a>
+                                        <a href="/static/assets/favicon.svg" download="favicon.svg" class="neon-button" style="font-size: 11px; padding: 8px 18px; background: #FFF; color: #000;">
+                                            ⤓ DOWNLOAD FAVICON (.SVG)
+                                        </a>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- =====================================================
+                             OPTION 5 WORKSPACE: DANGER ZONE / DELETE ACCOUNT
                         ===================================================== -->
                         <div id="accSection-danger" class="account-section-panel hidden" role="tabpanel" aria-labelledby="accNavBtn-danger">
                             <section class="danger-zone-card">
@@ -2549,13 +2656,13 @@
 </div>
 
 
-<script src="/static/app.js?v=17.0"></script>
+<script src="/static/app.js?v=18.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
 <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
-<script src="/static/aeriva-animations.js?v=17.0" defer></script>
-<script src="/static/aeriva-3d.js?v=17.0" defer></script>
+<script src="/static/aeriva-animations.js?v=18.0" defer></script>
+<script src="/static/aeriva-3d.js?v=18.0" defer></script>
 
 </body>
 </html>

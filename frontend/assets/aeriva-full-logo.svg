@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 180" width="620" height="180">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Anton&amp;family=JetBrains+Mono:wght@700;800&amp;display=swap');
+      .brand-title { font-family: 'Anton', sans-serif; font-size: 88px; fill: #0B0B0F; letter-spacing: 2px; }
+      .brand-tagline { font-family: 'JetBrains Mono', monospace; font-size: 13.5px; font-weight: 800; fill: #0B0B0F; letter-spacing: 2.2px; }
+      .sticker-text { font-family: 'Anton', sans-serif; font-size: 46px; fill: #0B0B0F; }
+    </style>
+  </defs>
+
+  <!-- Background Card -->
+  <rect x="2" y="2" width="616" height="176" rx="24" fill="#F4F2EC" stroke="#0B0B0F" stroke-width="3" />
+
+  <!-- Barbell A Badge on Left (130x130) -->
+  <g transform="translate(24, 23)">
+    <rect width="130" height="130" rx="26" fill="#0B0B0F" />
+    <polyline points="30,102 65,22 100,102" fill="none" stroke="#C6FF00" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="6" />
+    <rect x="18" y="64" width="94" height="7" rx="1.5" fill="#F4F2EC" />
+    <rect x="12" y="47" width="9.5" height="41" rx="2.5" fill="#FF4D2E" />
+    <rect x="23" y="55" width="8" height="25" rx="2" fill="#C6FF00" />
+    <rect x="99" y="55" width="8" height="25" rx="2" fill="#C6FF00" />
+    <rect x="108.5" y="47" width="9.5" height="41" rx="2.5" fill="#FF4D2E" />
+  </g>
+
+  <!-- AERIVA Wordmark -->
+  <text x="176" y="106" class="brand-title">AERIVA</text>
+
+  <!-- Volt AI Sticker with 3px ink border -->
+  <g transform="translate(460, 48)">
+    <rect x="0" y="0" width="72" height="60" rx="14" fill="#C6FF00" stroke="#0B0B0F" stroke-width="3" />
+    <text x="13" y="46" class="sticker-text">AI</text>
+  </g>
+
+  <!-- Tagline: TRAIN SMART. EAT SMART. WIN. -->
+  <text x="180" y="144" class="brand-tagline">TRAIN SMART. EAT SMART. WIN.</text>
+</svg>

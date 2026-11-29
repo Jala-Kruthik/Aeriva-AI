@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <rect x="5" y="5" width="150" height="150" rx="32" ry="32" fill="#0B0B0F" />
+  <!-- Volt A Chevron (14px stroke, miter joins, square caps) -->
+  <polyline points="38,124 80,26 122,124" fill="none" stroke="#C6FF00" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="6" />
+  <!-- Barbell Assembly -->
+  <!-- Paper Bar (8px tall) extending past both legs -->
+  <rect x="24" y="78" width="112" height="8" rx="2" fill="#F4F2EC" />
+  <!-- Left Side Plates: tall flare (11x48) outside, short volt (9x28) inside -->
+  <rect x="17" y="58" width="11" height="48" rx="3" fill="#FF4D2E" />
+  <rect x="30" y="68" width="9" height="28" rx="2" fill="#C6FF00" />
+  <!-- Right Side Plates: short volt (9x28) inside, tall flare (11x48) outside -->
+  <rect x="121" y="68" width="9" height="28" rx="2" fill="#C6FF00" />
+  <rect x="132" y="58" width="11" height="48" rx="3" fill="#FF4D2E" />
+</svg>

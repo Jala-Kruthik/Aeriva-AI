@@ -35,6 +35,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     startTimeAwareness();
 
+    restoreBrandLogo();
+
     if (authToken) {
         try {
             await loadDashboard();
@@ -7167,7 +7169,7 @@ let currentSelectedMonth = "";
 let availableArchiveMonths = [];
 
 function switchAccountSection(sectionKey) {
-    const sections = ["profile", "schedule", "monthly", "danger"];
+    const sections = ["profile", "schedule", "monthly", "branding", "danger"];
     if (!sections.includes(sectionKey)) sectionKey = "profile";
 
     sections.forEach(sec => {
@@ -7182,7 +7184,7 @@ function switchAccountSection(sectionKey) {
                 if (isActive) {
                     indicator.textContent = "ACTIVE";
                 } else {
-                    indicator.textContent = sec === "danger" ? "DANGER" : (sec === "monthly" ? "VIEW" : "EDIT");
+                    indicator.textContent = sec === "danger" ? "DANGER" : (sec === "branding" ? "BRAND" : (sec === "monthly" ? "VIEW" : "EDIT"));
                 }
             }
         }
@@ -7200,7 +7202,54 @@ function switchAccountSection(sectionKey) {
         recalcScheduleTelemetry();
     } else if (sectionKey === "profile") {
         recalcAccountVitals();
+    } else if (sectionKey === "branding") {
+        restoreBrandLogo();
     }
+}
+
+function switchBrandLogo(optionNum) {
+    const logos = {
+        1: "/static/assets/logo-option1-dumbbell.svg",
+        2: "/static/assets/logo-option2-barbell-a.svg",
+        3: "/static/assets/logo-option3-kettlebell.svg"
+    };
+    const chosen = logos[optionNum] || logos[2];
+    localStorage.setItem("aeriva_active_logo", chosen);
+    localStorage.setItem("aeriva_active_logo_id", optionNum);
+
+    const authLogo = document.getElementById("authBrandLogoImg");
+    const hudLogo = document.getElementById("hudBrandLogoImg");
+    if (authLogo) authLogo.src = chosen;
+    if (hudLogo) hudLogo.src = chosen;
+
+    [1, 2, 3].forEach(n => {
+        const card = document.getElementById(`brandCard-${n}`);
+        const btn = document.getElementById(`brandSelectBtn-${n}`);
+        if (card) card.classList.toggle("selected", n === optionNum);
+        if (btn) {
+            btn.textContent = n === optionNum ? "✓ CURRENT ACTIVE" : "SET ACTIVE";
+            btn.classList.toggle("active-choice", n === optionNum);
+        }
+    });
+}
+
+function restoreBrandLogo() {
+    const saved = localStorage.getItem("aeriva_active_logo") || "/static/assets/logo-option2-barbell-a.svg";
+    const savedId = parseInt(localStorage.getItem("aeriva_active_logo_id") || "2");
+    const authLogo = document.getElementById("authBrandLogoImg");
+    const hudLogo = document.getElementById("hudBrandLogoImg");
+    if (authLogo) authLogo.src = saved;
+    if (hudLogo) hudLogo.src = saved;
+
+    [1, 2, 3].forEach(n => {
+        const card = document.getElementById(`brandCard-${n}`);
+        const btn = document.getElementById(`brandSelectBtn-${n}`);
+        if (card) card.classList.toggle("selected", n === savedId);
+        if (btn) {
+            btn.textContent = n === savedId ? "✓ CURRENT ACTIVE" : "SET ACTIVE";
+            btn.classList.toggle("active-choice", n === savedId);
+        }
+    });
 }
 
 async function loadAccountDetailsDashboard() {
