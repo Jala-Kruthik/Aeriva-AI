@@ -23,6 +23,23 @@ let timeAwarenessInterval = null;
 
 
 /* =========================================
+   MODAL SCROLL LOCK HELPER (DIRECT & INSTANT)
+========================================= */
+function updateModalBodyLock() {
+    const hasOpenModal = !!document.querySelector('.modal:not(.hidden)');
+    document.body.classList.toggle('modal-open', hasOpenModal);
+}
+window.updateModalBodyLock = updateModalBodyLock;
+
+// Document-wide delegated listener for all modal triggers and close buttons
+document.addEventListener('click', (e) => {
+    if (e.target.closest('.modal-close, .modal, [onclick*="close"], [onclick*="open"], [onclick*="Modal"], [onclick*="Popup"]')) {
+        setTimeout(updateModalBodyLock, 30);
+    }
+});
+
+
+/* =========================================
    PAGE START
 ========================================= */
 
@@ -1883,6 +1900,8 @@ function openFoodModal(suggestedMeal = null, autoScan = false) {
     const modal = document.getElementById("foodModal");
     if (modal) {
         modal.classList.remove("hidden");
+        modal.scrollTop = 0;
+        updateModalBodyLock();
     }
 
     const message = document.getElementById("foodMessage");
@@ -1901,6 +1920,7 @@ function closeFoodModal() {
     const modal = document.getElementById("foodModal");
     if (modal) {
         modal.classList.add("hidden");
+        updateModalBodyLock();
     }
     const mealSelect = document.getElementById("foodMeal");
     const currentMeal = mealSelect ? mealSelect.value : getCurrentMealType();
@@ -4122,6 +4142,8 @@ function openExerciseModePopup(targetStepIndex = null) {
     const modal = document.getElementById("exerciseModePopupModal");
     if (modal) {
         modal.classList.remove("hidden");
+        modal.scrollTop = 0;
+        updateModalBodyLock();
     }
 
     fetchWorkoutVideoPlan();
@@ -4138,6 +4160,7 @@ function closeExerciseModePopup() {
     const modal = document.getElementById("exerciseModePopupModal");
     if (modal) {
         modal.classList.add("hidden");
+        updateModalBodyLock();
     }
 }
 
@@ -4537,25 +4560,20 @@ function getMealIcon(meal) {
 
 
 function openRoutineModal() {
-
-    document
-        .getElementById("routineModal")
-        .classList.remove("hidden");
-
-
-    document.getElementById(
-        "routineMessage"
-    ).textContent = "";
-
+    const m = document.getElementById("routineModal");
+    if (m) {
+        m.classList.remove("hidden");
+        m.scrollTop = 0;
+    }
+    document.getElementById("routineMessage").textContent = "";
+    updateModalBodyLock();
 }
 
 
 function closeRoutineModal() {
-
-    document
-        .getElementById("routineModal")
-        .classList.add("hidden");
-
+    const m = document.getElementById("routineModal");
+    if (m) m.classList.add("hidden");
+    updateModalBodyLock();
 }
 
 

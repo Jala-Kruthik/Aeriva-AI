@@ -30,75 +30,12 @@
     }
 
     // -----------------------------------------------------------------------
-    // 1. SMOOTH SCROLL (Lenis)
+    // 1. MODAL SCROLL ISOLATION & LOCK
     // -----------------------------------------------------------------------
-    let lenis = null;
-    function initSmoothScroll() {
-        if (!hasLenis) return;
-        try {
-            lenis = new Lenis({
-                duration: 1.1,
-                easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-                orientation: 'vertical',
-                smoothWheel: true,
-                touchMultiplier: 1.5,
-                prevent: (node) => {
-                    // Do not scroll background if any modal is open
-                    if (document.body.classList.contains('modal-open')) return true;
-                    if (!node || typeof node.closest !== 'function') return false;
-                    return !!(node.closest('.modal') || node.closest('[data-lenis-prevent]'));
-                }
-            });
-            window.aerivaLenis = lenis;
-
-            function raf(time) {
-                lenis.raf(time);
-                requestAnimationFrame(raf);
-            }
-            requestAnimationFrame(raf);
-
-            // Sync with GSAP ScrollTrigger
-            if (hasGSAP && hasScrollTrigger) {
-                lenis.on('scroll', ScrollTrigger.update);
-                gsap.ticker.add((time) => lenis.raf(time * 1000));
-                gsap.ticker.lagSmoothing(0);
-            }
-
-            document.documentElement.classList.add('lenis', 'lenis-smooth');
-        } catch (e) {
-            console.warn('[AERIVA Anim] Lenis init failed:', e);
-        }
-    }
-
-    // Modal Scroll Isolation & Background Lock
     function initModalScrollLock() {
-        const modals = document.querySelectorAll('.modal');
-        if (!modals.length) return;
-
-        function updateLock() {
-            const hasOpen = Array.from(modals).some(m => !m.classList.contains('hidden'));
-            if (hasOpen) {
-                if (!document.body.classList.contains('modal-open')) {
-                    document.body.classList.add('modal-open');
-                }
-            } else {
-                if (document.body.classList.contains('modal-open')) {
-                    document.body.classList.remove('modal-open');
-                }
-            }
+        if (typeof window.updateModalBodyLock === 'function') {
+            window.updateModalBodyLock();
         }
-
-        // Observe ONLY the modal elements for class changes (never observe document.body)
-        const modalObserver = new MutationObserver(() => {
-            updateLock();
-        });
-
-        modals.forEach(m => {
-            m.setAttribute('data-lenis-prevent', 'true');
-            modalObserver.observe(m, { attributes: true, attributeFilter: ['class'] });
-        });
-
-        updateLock();
     }
 
     // -----------------------------------------------------------------------
@@ -134,18 +71,18 @@
                 ease: 'power3.out',
                 delay: 0.1
             })
-            .to(brand, {
-                scale: 1.05,
-                duration: 0.2,
-                ease: 'power2.inOut',
-                yoyo: true,
-                repeat: 1
-            })
-            .to(overlay, {
-                opacity: 0,
-                duration: 0.3,
-                ease: 'power2.in'
-            });
+                .to(brand, {
+                    scale: 1.05,
+                    duration: 0.2,
+                    ease: 'power2.inOut',
+                    yoyo: true,
+                    repeat: 1
+                })
+                .to(overlay, {
+                    opacity: 0,
+                    duration: 0.3,
+                    ease: 'power2.in'
+                });
         } else {
             // CSS-only fallback
             setTimeout(() => brand.classList.add('reveal'), 100);
@@ -461,9 +398,6 @@
     // -----------------------------------------------------------------------
     function init() {
         console.log('[AERIVA Anim] Initializing animation engine...');
-        console.log(`  GSAP: ${hasGSAP ? '✓' : '✗'}, ScrollTrigger: ${hasScrollTrigger ? '✓' : '✗'}, Lenis: ${hasLenis ? '✓' : '✗'}`);
-
-        initSmoothScroll();
         initModalScrollLock();
         playPageIntro();
         initCardTilt();
