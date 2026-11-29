@@ -43,13 +43,10 @@
                 smoothWheel: true,
                 touchMultiplier: 1.5,
                 prevent: (node) => {
-                    return !node ||
-                           node.classList.contains('modal') ||
-                           node.classList.contains('modal-card') ||
-                           node.closest('.modal') !== null ||
-                           node.closest('.modal-card') !== null ||
-                           node.hasAttribute('data-lenis-prevent') ||
-                           node.closest('[data-lenis-prevent]') !== null;
+                    // Do not scroll background if any modal is open
+                    if (document.body.classList.contains('modal-open')) return true;
+                    if (!node || typeof node.closest !== 'function') return false;
+                    return !!(node.closest('.modal') || node.closest('[data-lenis-prevent]'));
                 }
             });
             window.aerivaLenis = lenis;
@@ -75,36 +72,33 @@
 
     // Modal Scroll Isolation & Background Lock
     function initModalScrollLock() {
-        function checkModals() {
-            const openModal = document.querySelector('.modal:not(.hidden)');
-            if (openModal) {
-                document.body.classList.add('modal-open');
-                if (lenis) lenis.stop();
+        const modals = document.querySelectorAll('.modal');
+        if (!modals.length) return;
+
+        function updateLock() {
+            const hasOpen = Array.from(modals).some(m => !m.classList.contains('hidden'));
+            if (hasOpen) {
+                if (!document.body.classList.contains('modal-open')) {
+                    document.body.classList.add('modal-open');
+                }
             } else {
-                document.body.classList.remove('modal-open');
-                if (lenis) lenis.start();
+                if (document.body.classList.contains('modal-open')) {
+                    document.body.classList.remove('modal-open');
+                }
             }
         }
 
-        const observer = new MutationObserver(checkModals);
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        // Observe ONLY the modal elements for class changes (never observe document.body)
+        const modalObserver = new MutationObserver(() => {
+            updateLock();
+        });
 
-        // Ensure all modals have data-lenis-prevent and stop wheel bubbling
-        const applyToModals = () => {
-            document.querySelectorAll('.modal, .modal-card').forEach(el => {
-                el.setAttribute('data-lenis-prevent', 'true');
-                if (!el._hasWheelStop) {
-                    el._hasWheelStop = true;
-                    el.addEventListener('wheel', (e) => {
-                        e.stopPropagation();
-                    }, { passive: true });
-                }
-            });
-        };
+        modals.forEach(m => {
+            m.setAttribute('data-lenis-prevent', 'true');
+            modalObserver.observe(m, { attributes: true, attributeFilter: ['class'] });
+        });
 
-        applyToModals();
-        setTimeout(applyToModals, 500);
-        checkModals();
+        updateLock();
     }
 
     // -----------------------------------------------------------------------

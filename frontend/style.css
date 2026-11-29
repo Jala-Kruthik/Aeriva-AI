@@ -1463,9 +1463,11 @@ label {
   padding: 24px !important;
   max-width: 820px !important;
   width: min(820px, 95vw) !important;
-  max-height: 92vh !important;
-  overflow-y: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
   position: relative !important;
+  flex-shrink: 0 !important;
+  margin: 16px auto 32px auto !important;
 }
 
 .popup-scoreboard-header {
@@ -2160,25 +2162,41 @@ label {
    -------------------------------------------------------------------------- */
 body.modal-open {
   overflow: hidden !important;
-  touch-action: none !important;
 }
 
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(11, 11, 15, 0.75);
+  background: rgba(11, 11, 15, 0.82);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 24px 16px;
+  padding: 24px 16px 48px;
   z-index: 1000;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: thin;
+  scrollbar-color: #282A3A rgba(11, 11, 15, 0.8);
+}
+
+.modal::-webkit-scrollbar {
+  width: 10px;
+}
+.modal::-webkit-scrollbar-track {
+  background: rgba(11, 11, 15, 0.8);
+}
+.modal::-webkit-scrollbar-thumb {
+  background: #282A3A;
+  border-radius: 5px;
+  border: 2px solid #0B0B0F;
+}
+.modal::-webkit-scrollbar-thumb:hover {
+  background: var(--volt);
 }
 
 .modal-card {
-  margin: auto;
+  margin: 16px auto 32px auto !important;
   background: var(--white);
   border: var(--border-thick);
   border-radius: var(--radius-lg);
@@ -2186,11 +2204,10 @@ body.modal-open {
   padding: 24px;
   max-width: 540px;
   width: 100%;
-  max-height: 90vh !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
-  -webkit-overflow-scrolling: touch !important;
+  max-height: none !important;
+  overflow: visible !important;
   position: relative;
+  flex-shrink: 0 !important;
 }
 
 .modal-close {
@@ -2702,14 +2719,16 @@ body.modal-open {
 .food-modal-card {
   max-width: 580px !important;
   width: min(580px, 95vw) !important;
-  max-height: 92vh !important;
-  overflow-y: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
   background: #0B0B0F !important;
   color: #FFFFFF !important;
   border: 2px solid var(--volt) !important;
   border-radius: 20px !important;
   box-shadow: 8px 8px 0 #000 !important;
   padding: 24px !important;
+  flex-shrink: 0 !important;
+  margin: 16px auto 32px auto !important;
 }
 
 #foodModal h2,
