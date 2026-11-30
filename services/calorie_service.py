@@ -34,6 +34,7 @@ def estimate_calories(food_name: str, quantity: float = 1.0) -> Dict[str, Any]:
 
     return {
         "food_name": ai_result["food_name"],
+        "items_breakdown": ai_result.get("items_breakdown", []),
         "quantity": qty,
         "calories": ai_result["calories"],
         "calories_per_unit": ai_result["calories_per_unit"],

@@ -1210,57 +1210,92 @@ async function ensureFoodDatabase() {
 // Preload food database in background on start
 ensureFoodDatabase();
 
-function addFoodItemRow(foodName = "", quantity = 1) {
+function addFoodItemRow(foodName = "", quantity = 1, initialCalories = null) {
     foodItemCounter++;
     const rowId = "foodRow_" + foodItemCounter;
     const container = document.getElementById("multiFoodContainer");
-    if (!container) return;
+    if (!container) return null;
 
     const row = document.createElement("div");
     row.id = rowId;
-    row.style.cssText = "display: flex; gap: 8px; align-items: center; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px; position: relative;";
+    row.style.cssText = "display: flex; flex-direction: column; gap: 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px; position: relative;";
+
+    const calDisplay = initialCalories ? `${Math.round(initialCalories)} kcal` : "--";
+    const calDataAttr = initialCalories ? `data-cals="${Math.round(initialCalories)}"` : "";
 
     row.innerHTML = `
-        <div class="food-input-wrapper" style="flex: 2; position: relative;">
-            <input 
-                type="text" 
-                class="food-item-name" 
-                style="width: 100%; font-size: 13px;" 
-                placeholder="Search Indian food (Dosa, Biryani, Roti, Dal...)" 
-                value="${escapeHTML(foodName)}"
-                autocomplete="off"
-                oninput="handleFoodAutocompleteInput(this)"
-                onfocus="handleFoodAutocompleteFocus(this)"
-                onkeydown="handleFoodAutocompleteKeydown(event, this)"
+        <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
+            <div class="food-input-wrapper" style="flex: 2; position: relative;">
+                <input 
+                    type="text" 
+                    class="food-item-name" 
+                    style="width: 100%; font-size: 13px;" 
+                    placeholder="Search Indian food (Dosa, Biryani, Roti, Dal...)" 
+                    value="${escapeHTML(foodName)}"
+                    autocomplete="off"
+                    oninput="handleFoodAutocompleteInput(this)"
+                    onfocus="handleFoodAutocompleteFocus(this)"
+                    onkeydown="handleFoodAutocompleteKeydown(event, this)"
+                >
+                <div class="food-autocomplete-dropdown hidden"></div>
+            </div>
+            <div style="flex: 1; max-width: 85px;">
+                <input 
+                    type="number" 
+                    class="food-item-qty" 
+                    style="width: 100%; font-size: 13px;" 
+                    min="0.1" 
+                    step="0.5" 
+                    value="${quantity}"
+                    oninput="debouncedUpdateLiveCalories()"
+                >
+            </div>
+            <div style="min-width: 65px; text-align: right; font-size: 11px; font-weight: 800; color: #10B981;" class="food-item-cal" ${calDataAttr}>
+                ${calDisplay}
+            </div>
+            <button 
+                type="button" 
+                style="background: transparent; border: none; color: #FDA4AF; cursor: pointer; font-size: 16px; padding: 4px 8px;"
+                onclick="removeFoodItemRow('${rowId}')"
+                title="Remove item"
             >
-            <div class="food-autocomplete-dropdown hidden"></div>
+                ✕
+            </button>
         </div>
-        <div style="flex: 1; max-width: 85px;">
-            <input 
-                type="number" 
-                class="food-item-qty" 
-                style="width: 100%; font-size: 13px;" 
-                min="0.1" 
-                step="0.5" 
-                value="${quantity}"
-                oninput="debouncedUpdateLiveCalories()"
-            >
-        </div>
-        <div style="min-width: 65px; text-align: right; font-size: 11px; font-weight: 800; color: #10B981;" class="food-item-cal">
-            --
-        </div>
-        <button 
-            type="button" 
-            style="background: transparent; border: none; color: #FDA4AF; cursor: pointer; font-size: 16px; padding: 4px 8px;"
-            onclick="removeFoodItemRow('${rowId}')"
-            title="Remove item"
-        >
-            ✕
-        </button>
+        <div class="food-item-breakdown" style="display: none; width: 100%; margin-top: 2px;"></div>
     `;
 
     container.appendChild(row);
-    updateLiveCalories();
+    if (!initialCalories) {
+        updateLiveCalories();
+    }
+    return row;
+}
+
+function splitFoodRowIntoItems(rowId) {
+    const row = document.getElementById(rowId);
+    if (!row || !row.dataset.itemsBreakdown) return;
+    try {
+        const breakdown = JSON.parse(row.dataset.itemsBreakdown);
+        if (!Array.isArray(breakdown) || breakdown.length === 0) return;
+
+        const container = document.getElementById("multiFoodContainer");
+        if (!container) return;
+
+        breakdown.forEach(item => {
+            const itmName = item.item_name || "Food Item";
+            const itmCal = Math.round(item.calories || 0);
+            const newRow = addFoodItemRow(itmName, 1, itmCal);
+            if (newRow) {
+                container.insertBefore(newRow, row);
+            }
+        });
+
+        row.remove();
+        updateLiveCalories();
+    } catch (e) {
+        console.error("Error splitting food row:", e);
+    }
 }
 
 function removeFoodItemRow(rowId) {
@@ -1467,6 +1502,7 @@ async function updateLiveCalories() {
         const nameInput = row.querySelector(".food-item-name");
         const qtyInput = row.querySelector(".food-item-qty");
         const calBadge = row.querySelector(".food-item-cal");
+        const breakdownContainer = row.querySelector(".food-item-breakdown");
 
         const name = nameInput ? nameInput.value.trim() : "";
         const qty = qtyInput ? (parseFloat(qtyInput.value) || 1) : 1;
@@ -1481,16 +1517,73 @@ async function updateLiveCalories() {
                 if (res.ok) {
                     const data = await res.json();
                     const cals = Math.round(data.calories || 0);
-                    if (calBadge) calBadge.textContent = `${cals} kcal`;
+                    if (calBadge) {
+                        calBadge.textContent = `${cals} kcal`;
+                        calBadge.dataset.cals = cals;
+                    }
                     totalCals += cals;
+
+                    // Multi-item breakdown rendering for big meals
+                    if (breakdownContainer) {
+                        if (Array.isArray(data.items_breakdown) && data.items_breakdown.length > 1) {
+                            const pillsHtml = data.items_breakdown.map(it => `
+                                <span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(198, 255, 0, 0.08); border: 1px solid rgba(198, 255, 0, 0.25); color: #E2E8F0; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 600;">
+                                    <span style="color: var(--volt, #C6FF00);">●</span> ${escapeHTML(it.item_name)}: <b style="color: #67E8F9;">${Math.round(it.calories)} kcal</b>
+                                </span>
+                            `).join("");
+
+                            breakdownContainer.style.display = "block";
+                            breakdownContainer.innerHTML = `
+                                <div style="background: rgba(0, 0, 0, 0.4); border: 1px dashed rgba(198, 255, 0, 0.35); border-radius: 8px; padding: 8px; font-size: 11px;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px;">
+                                        <span style="color: var(--volt, #C6FF00); font-weight: 800; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">
+                                            ⚡ Meal Breakdown (${data.items_breakdown.length} items detected · Total: ${cals} kcal)
+                                        </span>
+                                        <button type="button" class="mini-button" style="padding: 2px 8px; font-size: 10px; background: rgba(198, 255, 0, 0.15); border: 1px solid var(--volt, #C6FF00); color: var(--volt, #C6FF00); border-radius: 4px; cursor: pointer; font-weight: 700;" onclick="splitFoodRowIntoItems('${row.id}')">
+                                            SPLIT INTO ROWS ➔
+                                        </button>
+                                    </div>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                                        ${pillsHtml}
+                                    </div>
+                                </div>
+                            `;
+                            row.dataset.itemsBreakdown = JSON.stringify(data.items_breakdown);
+                        } else {
+                            breakdownContainer.style.display = "none";
+                            breakdownContainer.innerHTML = "";
+                            delete row.dataset.itemsBreakdown;
+                        }
+                    }
                 } else {
-                    if (calBadge) calBadge.textContent = "--";
+                    if (calBadge) {
+                        calBadge.textContent = "--";
+                        delete calBadge.dataset.cals;
+                    }
+                    if (breakdownContainer) {
+                        breakdownContainer.style.display = "none";
+                        breakdownContainer.innerHTML = "";
+                    }
                 }
             } catch (e) {
-                if (calBadge) calBadge.textContent = "--";
+                if (calBadge) {
+                    calBadge.textContent = "--";
+                    delete calBadge.dataset.cals;
+                }
+                if (breakdownContainer) {
+                    breakdownContainer.style.display = "none";
+                    breakdownContainer.innerHTML = "";
+                }
             }
         } else {
-            if (calBadge) calBadge.textContent = "--";
+            if (calBadge) {
+                calBadge.textContent = "--";
+                delete calBadge.dataset.cals;
+            }
+            if (breakdownContainer) {
+                breakdownContainer.style.display = "none";
+                breakdownContainer.innerHTML = "";
+            }
         }
     }
 
@@ -1885,11 +1978,15 @@ async function saveMultiFood() {
         const row = rows[i];
         const nameInput = row.querySelector(".food-item-name");
         const qtyInput = row.querySelector(".food-item-qty");
+        const calBadge = row.querySelector(".food-item-cal");
         const name = nameInput ? nameInput.value.trim() : "";
         const qty = qtyInput ? (parseFloat(qtyInput.value) || 1) : 1;
+        const cals = calBadge && calBadge.dataset.cals ? parseFloat(calBadge.dataset.cals) : undefined;
 
         if (name) {
-            items.push({ food_name: name, quantity: qty });
+            const itemObj = { food_name: name, quantity: qty };
+            if (cals && cals > 0) itemObj.calories = cals;
+            items.push(itemObj);
         }
     }
 

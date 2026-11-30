@@ -1121,8 +1121,12 @@ def log_food_batch(
                 continue
             qty = float(item.get("quantity", 1.0))
             item_image_url = item.get("image_url") or batch_image_url
-            cal_data = estimate_calories(name, qty)
-            cals = float(cal_data.get("calories", 0.0))
+            provided_cals = item.get("calories")
+            if provided_cals is not None and float(provided_cals) > 0:
+                cals = float(provided_cals)
+            else:
+                cal_data = estimate_calories(name, qty)
+                cals = float(cal_data.get("calories", 0.0))
 
             food_log = FoodLog(
                 user_id=user.id,

@@ -24,7 +24,7 @@ _AI_CALORIE_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
 def get_groq_llm(model: str = "openai/gpt-oss-120b", temperature: float = 0.1):
-    """Initializes ChatGroq using the user-provided GROQ_API_KEY."""
+    """Initializes ChatGroq using the user-provided GROQ_API_KEY with high token ceiling for big meals."""
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
         return None
@@ -35,12 +35,83 @@ def get_groq_llm(model: str = "openai/gpt-oss-120b", temperature: float = 0.1):
             model=model,
             temperature=temperature,
             groq_api_key=api_key,
-            max_tokens=800,
-            timeout=10
+            max_tokens=3500,
+            timeout=35
         )
     except Exception as e:
         print("Failed to initialize ChatGroq:", e)
         return None
+
+
+def resilient_json_parse(text: str) -> Dict[str, Any]:
+    """Robust multi-pass JSON extractor that survives markdown, trailing commas, comments, and unescaped newlines."""
+    if not text:
+        return {}
+    clean = str(text).strip()
+
+    # Strip code fences if present
+    clean = re.sub(r"^```(?:json)?\s*", "", clean)
+    clean = re.sub(r"\s*```$", "", clean)
+
+    # Extract outermost JSON object if surrounded by prose
+    match = re.search(r"(\{.*\})", clean, re.DOTALL)
+    if match:
+        clean = match.group(1).strip()
+
+    # Attempt 1: direct parse
+    try:
+        return json.loads(clean)
+    except Exception:
+        pass
+
+    # Attempt 2: strip trailing commas before } or ]
+    clean_no_trailing = re.sub(r",\s*([\]\}])", r"\1", clean)
+    try:
+        return json.loads(clean_no_trailing)
+    except Exception:
+        pass
+
+    # Attempt 3: fix unescaped newlines and tabs within JSON string values
+    def sanitize_strings(s: str) -> str:
+        result = []
+        in_string = False
+        escape = False
+        for ch in s:
+            if ch == "\\" and not escape:
+                escape = True
+                result.append(ch)
+            elif ch == "\"" and not escape:
+                in_string = not in_string
+                result.append(ch)
+            elif ch == "\n" and in_string:
+                result.append("\\n")
+            elif ch == "\r" and in_string:
+                result.append("\\r")
+            elif ch == "\t" and in_string:
+                result.append("\\t")
+            else:
+                if escape:
+                    escape = False
+                result.append(ch)
+        return "".join(result)
+
+    sanitized = sanitize_strings(clean_no_trailing)
+    try:
+        return json.loads(sanitized)
+    except Exception:
+        pass
+
+    # Attempt 4: try finding any valid JSON block inside
+    try:
+        for sub in re.finditer(r"\{(?:[^{}]|(?R))*\}", sanitized):
+            try:
+                return json.loads(sub.group(0))
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    return {}
 
 
 
@@ -54,6 +125,7 @@ class FoodAgentState(TypedDict, total=False):
     is_skipped: bool
     ai_raw_response: str
     parsed_food_name: str
+    items_breakdown: List[Dict[str, Any]]
     serving_description: str
     calories_per_unit: float
     total_calories: float
@@ -109,7 +181,7 @@ def validate_input_node(state: FoodAgentState) -> Dict[str, Any]:
 
 
 def groq_food_agent_node(state: FoodAgentState) -> Dict[str, Any]:
-    """Calls Groq LLM to dynamically guess and estimate calories, portion, and macros."""
+    """Calls Groq LLM to dynamically guess, deconstruct big meals, and estimate accurate calories and macros."""
     if state.get("is_skipped") or state.get("error"):
         return state
 
@@ -127,27 +199,57 @@ def groq_food_agent_node(state: FoodAgentState) -> Dict[str, Any]:
         return heuristic_ai_estimate(food, qty, note="Groq API key not set in .env")
 
     system_prompt = (
-        "You are an expert AI Indian and global culinary nutritionist. "
-        "Analyze the provided food name and quantity. "
-        "Estimate realistic nutritional values, standard Indian portion size, and calories. "
-        "Output strictly valid JSON with no markdown and no extra text.\n"
-        "Required JSON schema:\n"
+        "You are an expert AI Indian and global culinary nutritionist and portion estimation master.\n"
+        "Analyze the provided food item or meal description and its quantity.\n\n"
+        "### CRITICAL RULE FOR BIG / COMPOSITE MEALS, THALIS, COMBOS & FEASTS:\n"
+        "1. If the input contains a composite meal, thali, combo, platter, buffet, multi-item order, or multiple dishes "
+        "(e.g. 'South Indian Thali with 2 pooris, rice, dal, paneer curry, curd, and gulab jamun' or '3 rotis, chicken curry, dal and rice' or 'Burger with large fries and soda'):\n"
+        "   - You MUST identify and itemize EVERY individual dish, side, bread, curry, sweet, or drink into the `items_breakdown` list.\n"
+        "   - Provide realistic portions for each component (e.g. '2 pooris', '1 cup rice (150g)', '1 bowl dal (150g)').\n"
+        "   - Assign realistic individual calories to each component.\n"
+        "   - The `total_calories` MUST equal the mathematical sum of all components in `items_breakdown` multiplied by the overall quantity.\n"
+        "2. NUTRITIONAL REFERENCE BENCHMARKS (DO NOT UNDERESTIMATE):\n"
+        "   - 1 Phulka / Plain Roti (35-40g): 85-95 kcal | 3g P, 17g C, 1g F\n"
+        "   - 1 Poori (fried): 140-160 kcal | 3g P, 17g C, 8g F\n"
+        "   - 1 Bhatura: 280-310 kcal | 6g P, 38g C, 12g F\n"
+        "   - 1 Butter Naan: 290-330 kcal | 7g P, 44g C, 10g F\n"
+        "   - 1 Paratha (plain griddle): 230-260 kcal | 5g P, 30g C, 10g F\n"
+        "   - 1 cup Steamed White Rice (150-160g cooked): 200-210 kcal | 4g P, 44g C, 0.5g F\n"
+        "   - 1 cup Jeera Rice / Pulao: 240-270 kcal | 5g P, 45g C, 6g F\n"
+        "   - 1 plate Biryani (300-350g): 450-600 kcal | 18-24g P, 55g C, 18g F\n"
+        "   - 1 bowl Dal Tadka / Yellow Dal (150g): 130-160 kcal | 8g P, 20g C, 3.5g F\n"
+        "   - 1 bowl Dal Makhani (rich butter/cream, 150g): 220-270 kcal | 9g P, 22g C, 14g F\n"
+        "   - 1 bowl Sambar (150g): 100-130 kcal | 5g P, 16g C, 2.5g F\n"
+        "   - 1 bowl Paneer Curry / Butter Masala (150g): 250-320 kcal | 12g P, 10g C, 20g F\n"
+        "   - 1 bowl Chicken Curry (150g): 240-300 kcal | 25g P, 8g C, 16g F\n"
+        "   - 1 bowl Mutton / Lamb Curry (150g): 300-380 kcal | 24g P, 6g C, 24g F\n"
+        "   - 1 bowl Curd / Plain Dahi (100g): 60-75 kcal | 4g P, 5g C, 4g F\n"
+        "   - 1 bowl Raita (120g): 70-90 kcal | 4g P, 6g C, 4g F\n"
+        "   - 1 piece Gulab Jamun: 140-170 kcal | 3g P, 26g C, 6g F\n"
+        "   - 1 piece Rasgulla: 120-140 kcal | 4g P, 24g C, 2g F\n"
+        "   - South Indian Thali (full meal): 950-1300 kcal total\n"
+        "   - North Indian Thali (full meal): 1000-1450 kcal total\n"
+        "   - Fast food combo (burger + medium fries + soft drink): 900-1200 kcal total\n"
+        "3. Output strictly valid JSON with no markdown and no extra text:\n"
         "{\n"
-        '  "parsed_food_name": "Standard food name",\n'
-        '  "serving_description": "e.g. 1 medium piece / 1 bowl (150g) / 1 plate",\n'
-        '  "calories_per_unit": 240,\n'
-        '  "total_calories": 240,\n'
-        '  "protein_g": 6.5,\n'
-        '  "carbs_g": 38.0,\n'
-        '  "fat_g": 8.0,\n'
-        '  "category": "e.g. South Indian Breakfast, North Indian Curries, Breads, Dals, Street Food, etc.",\n'
+        '  "parsed_food_name": "Standard food or meal name",\n'
+        '  "items_breakdown": [\n'
+        '    {"item_name": "Component name", "portion": "quantity/grams", "calories": 250}\n'
+        '  ],\n'
+        '  "serving_description": "Detailed portion summary",\n'
+        '  "calories_per_unit": 1100,\n'
+        '  "total_calories": 1100,\n'
+        '  "protein_g": 35.0,\n'
+        '  "carbs_g": 140.0,\n'
+        '  "fat_g": 38.0,\n'
+        '  "category": "e.g. South Indian Thali, North Indian Main Course, Combo Meal, etc.",\n'
         '  "is_junk": false,\n'
-        '  "healthy_swap": "optional healthier alternative if high in oil/sugar",\n'
-        '  "explanation": "Brief 1-sentence nutritional breakdown"\n'
+        '  "healthy_swap": "Actionable healthier alternative or portion advice",\n'
+        '  "explanation": "Nutritional summary explaining the total calculation"\n'
         "}"
     )
 
-    user_prompt = f"Food item: '{food}' | Quantity: {qty}"
+    user_prompt = f"Food item or meal: '{food}' | Overall Quantity: {qty}"
 
     try:
         response = llm.invoke([
@@ -156,26 +258,58 @@ def groq_food_agent_node(state: FoodAgentState) -> Dict[str, Any]:
         ])
         content = response.content.strip()
 
-        # Clean code fences if present
-        if content.startswith("```"):
-            content = re.sub(r"^```(?:json)?\s*", "", content)
-            content = re.sub(r"\s*```$", "", content)
+        data = resilient_json_parse(content)
+        if not data:
+            raise ValueError(f"Could not parse JSON from LLM: {content[:100]}")
 
-        data = json.loads(content)
+        # Parse items breakdown if provided
+        items_breakdown = []
+        raw_items = data.get("items_breakdown")
+        if isinstance(raw_items, list):
+            for itm in raw_items:
+                if isinstance(itm, dict):
+                    i_name = str(itm.get("item_name") or itm.get("name") or "").strip()
+                    i_portion = str(itm.get("portion") or itm.get("quantity") or "1 serving").strip()
+                    try:
+                        i_cal = round(float(itm.get("calories") or 0.0), 1)
+                    except Exception:
+                        i_cal = 0.0
+                    if i_name:
+                        items_breakdown.append({
+                            "item_name": i_name,
+                            "portion": i_portion,
+                            "calories": i_cal
+                        })
 
-        cals_unit = float(data.get("calories_per_unit", 180))
-        total_cals = float(data.get("total_calories", cals_unit * qty))
-        if total_cals == 0 and cals_unit > 0:
+        cals_unit = float(data.get("calories_per_unit", 0.0))
+        total_cals = float(data.get("total_calories", 0.0))
+
+        # Reconcile total with sum of breakdown items if multi-component
+        if items_breakdown:
+            breakdown_sum = sum(it.get("calories", 0.0) for it in items_breakdown)
+            if breakdown_sum > 0:
+                if total_cals <= 0 or (total_cals < breakdown_sum * 0.75):
+                    total_cals = breakdown_sum * qty
+                if cals_unit <= 0 or (cals_unit < breakdown_sum * 0.75):
+                    cals_unit = breakdown_sum
+
+        if total_cals <= 0 and cals_unit > 0:
             total_cals = round(cals_unit * qty, 1)
+        elif total_cals > 0 and cals_unit <= 0:
+            cals_unit = round(total_cals / max(0.1, qty), 1)
+        elif total_cals <= 0 and cals_unit <= 0:
+            total_cals = 250.0
+            cals_unit = 250.0
 
         result = {
             "parsed_food_name": str(data.get("parsed_food_name", food.title())),
+            "items_breakdown": items_breakdown,
             "serving_description": str(data.get("serving_description", f"{qty} serving")),
             "calories_per_unit": round(cals_unit, 1),
             "total_calories": round(total_cals, 1),
-            "protein_g": float(data.get("protein_g", 0.0)),
-            "carbs_g": float(data.get("carbs_g", 0.0)),
-            "fat_g": float(data.get("fat_g", 0.0)),
+            "protein_g": round(float(data.get("protein_g", 0.0)), 1),
+            "carbs_g": round(float(data.get("carbs_g", 0.0)), 1),
+            "fat_g": round(float(data.get("fat_g", 0.0)), 1),
             "category": str(data.get("category", "General Food")),
             "is_junk": bool(data.get("is_junk", False)),
             "healthy_swap": str(data.get("healthy_swap", "")),
@@ -192,42 +326,186 @@ def groq_food_agent_node(state: FoodAgentState) -> Dict[str, Any]:
         return heuristic_ai_estimate(food, qty, note=f"Groq API call error: {str(e)[:50]}")
 
 
+def _parse_heuristic_component(text: str) -> Dict[str, Any]:
+    """Helper to parse a single dish/component into accurate portion, calories and macros."""
+    t = text.strip().lower()
+    qty = 1.0
+
+    # Match leading quantity e.g. "2 pooris", "3 rotis", "200g rice", "1/2 cup"
+    qty_match = re.match(r"^(\d+(?:\.\d+)?)\s*(?:x\s*)?(.*)", t)
+    if qty_match:
+        try:
+            qty = float(qty_match.group(1))
+            t = qty_match.group(2).strip()
+        except Exception:
+            pass
+
+    cal_unit = 180.0
+    p = 5.0
+    c = 25.0
+    f = 5.0
+    clean_name = text.strip().title() or "Food Item"
+
+    if any(k in t for k in ["poori", "puri"]):
+        cal_unit, p, c, f = 150.0, 3.2, 17.0, 8.0
+        clean_name = f"{int(qty)} Pooris" if qty > 1 else "Poori"
+    elif any(k in t for k in ["bhatura", "bhature"]):
+        cal_unit, p, c, f = 295.0, 6.0, 38.0, 13.0
+        clean_name = f"{int(qty)} Bhaturas" if qty > 1 else "Bhatura"
+    elif any(k in t for k in ["roti", "chapati", "phulka"]):
+        cal_unit, p, c, f = 88.0, 3.1, 17.5, 0.9
+        clean_name = f"{int(qty)} Rotis" if qty > 1 else "Roti"
+    elif any(k in t for k in ["naan", "kulcha"]):
+        cal_unit, p, c, f = 290.0, 7.5, 43.0, 9.5
+        clean_name = f"{int(qty)} Naans" if qty > 1 else "Butter Naan"
+    elif any(k in t for k in ["paratha", "parotta"]):
+        cal_unit, p, c, f = 245.0, 5.0, 32.0, 11.0
+        clean_name = f"{int(qty)} Parathas" if qty > 1 else "Paratha"
+    elif any(k in t for k in ["biryani"]):
+        cal_unit, p, c, f = 500.0, 20.0, 58.0, 19.0
+        clean_name = "Biryani Portion"
+    elif any(k in t for k in ["fried rice", "pulao", "jeera rice"]):
+        cal_unit, p, c, f = 250.0, 5.0, 45.0, 6.0
+        clean_name = "Rice Dish"
+    elif any(k in t for k in ["rice", "chawal", "sadam"]):
+        cal_unit, p, c, f = 205.0, 4.2, 44.5, 0.5
+        clean_name = "Steamed Rice (1 cup)"
+    elif any(k in t for k in ["dal", "sambar", "rasam"]):
+        cal_unit, p, c, f = 150.0, 8.0, 20.0, 3.5
+        clean_name = "Dal / Sambar (1 bowl)"
+    elif any(k in t for k in ["paneer", "cottage cheese"]):
+        cal_unit, p, c, f = 285.0, 13.0, 11.0, 21.0
+        clean_name = "Paneer Curry (1 bowl)"
+    elif any(k in t for k in ["chicken", "murgh"]):
+        cal_unit, p, c, f = 280.0, 26.0, 8.0, 15.0
+        clean_name = "Chicken Curry (1 bowl)"
+    elif any(k in t for k in ["mutton", "lamb", "goat"]):
+        cal_unit, p, c, f = 340.0, 24.0, 6.0, 24.0
+        clean_name = "Mutton Curry (1 bowl)"
+    elif any(k in t for k in ["curd", "dahi", "yogurt", "raita"]):
+        cal_unit, p, c, f = 75.0, 4.0, 5.5, 3.8
+        clean_name = "Curd / Raita (1 bowl)"
+    elif any(k in t for k in ["jamun", "sweet", "halwa", "rasgulla", "kheer", "dessert", "laddu", "ladoo"]):
+        cal_unit, p, c, f = 160.0, 3.0, 27.0, 5.5
+        clean_name = "Indian Sweet"
+    elif any(k in t for k in ["egg", "boiled egg"]):
+        cal_unit, p, c, f = 75.0, 6.3, 0.6, 5.2
+        clean_name = f"{int(qty)} Boiled Eggs" if qty > 1 else "Boiled Egg"
+    elif any(k in t for k in ["salad", "cucumber", "onion", "papad"]):
+        cal_unit, p, c, f = 45.0, 1.5, 7.0, 1.0
+        clean_name = "Salad / Papad"
+    elif any(k in t for k in ["fries", "french fries"]):
+        cal_unit, p, c, f = 330.0, 3.8, 44.0, 16.0
+        clean_name = "French Fries"
+    elif any(k in t for k in ["burger"]):
+        cal_unit, p, c, f = 460.0, 19.0, 42.0, 24.0
+        clean_name = "Burger"
+    elif any(k in t for k in ["pizza"]):
+        cal_unit, p, c, f = 285.0, 12.0, 33.0, 11.5
+        clean_name = "Pizza Slice"
+    elif any(k in t for k in ["coke", "pepsi", "soda", "cold drink"]):
+        cal_unit, p, c, f = 140.0, 0.0, 35.0, 0.0
+        clean_name = "Soft Drink"
+
+    total_c = round(cal_unit * qty, 1)
+    return {
+        "item_name": clean_name,
+        "portion": f"{qty:g} portion" if qty != 1 else "1 serving",
+        "calories": total_c,
+        "protein": round(p * qty, 1),
+        "carbs": round(c * qty, 1),
+        "fat": round(f * qty, 1)
+    }
+
+
 def heuristic_ai_estimate(food: str, qty: float, note: str = "") -> Dict[str, Any]:
-    """Fallback estimator when GROQ_API_KEY is not configured, ensuring app never crashes."""
+    """Smart fallback estimator that accurately decomposes composite meals, thalis, combos, and feasts."""
     clean = food.lower().strip()
-    base_cal = 180.0
-    cat = "Indian Cuisine"
 
-    if any(w in clean for w in ["dosa", "idli", "vada", "uttapam", "pongal", "upma", "poha"]):
-        base_cal = 190.0
-        cat = "South Indian Breakfast"
-    elif any(w in clean for w in ["biryani", "pulao", "rice"]):
-        base_cal = 280.0
-        cat = "Rice Dishes"
-    elif any(w in clean for w in ["roti", "chapati", "phulka", "paratha", "naan"]):
-        base_cal = 140.0
-        cat = "Indian Breads"
-    elif any(w in clean for w in ["paneer", "butter chicken", "chicken", "mutton", "curry", "dal"]):
-        base_cal = 260.0
-        cat = "Curries & Dals"
-    elif any(w in clean for w in ["samosa", "pakora", "pizza", "burger", "chaat"]):
-        base_cal = 250.0
-        cat = "Snacks & Street Food"
-    elif any(w in clean for w in ["tea", "chai", "coffee", "juice", "lassi"]):
-        base_cal = 90.0
-        cat = "Beverages"
+    # Detect if input is a composite / multi-item meal
+    is_composite = (
+        any(k in clean for k in ["thali", "combo", "buffet", "platter", "feast", "bhojanam", "meal"]) or
+        "," in clean or " with " in clean or " and " in clean or " + " in clean or " & " in clean
+    )
 
-    total = round(base_cal * qty, 1)
+    items_breakdown = []
+
+    if is_composite:
+        # Check for generic South / North Indian Thali without itemized text
+        if "south indian thali" in clean and not any(k in clean for k in ["with", ",", "+"]):
+            items_breakdown = [
+                {"item_name": "2 Pooris", "portion": "2 pieces", "calories": 300.0, "protein": 6.4, "carbs": 34.0, "fat": 16.0},
+                {"item_name": "Steamed Rice", "portion": "1 cup (160g)", "calories": 205.0, "protein": 4.2, "carbs": 44.5, "fat": 0.5},
+                {"item_name": "Sambar & Rasam", "portion": "1 bowl (150g)", "calories": 130.0, "protein": 5.0, "carbs": 18.0, "fat": 3.0},
+                {"item_name": "Vegetable Curry", "portion": "1 bowl (150g)", "calories": 160.0, "protein": 4.0, "carbs": 14.0, "fat": 9.0},
+                {"item_name": "Curd (Dahi)", "portion": "1 small cup (100g)", "calories": 70.0, "protein": 3.5, "carbs": 5.0, "fat": 3.5},
+                {"item_name": "Gulab Jamun", "portion": "1 piece", "calories": 150.0, "protein": 3.0, "carbs": 26.0, "fat": 5.0}
+            ]
+        elif "north indian thali" in clean and not any(k in clean for k in ["with", ",", "+"]):
+            items_breakdown = [
+                {"item_name": "2 Butter Rotis", "portion": "2 rotis", "calories": 210.0, "protein": 6.2, "carbs": 35.0, "fat": 4.5},
+                {"item_name": "Paneer Butter Masala", "portion": "1 bowl (150g)", "calories": 280.0, "protein": 12.0, "carbs": 10.0, "fat": 21.0},
+                {"item_name": "Dal Makhani", "portion": "1 bowl (150g)", "calories": 240.0, "protein": 9.0, "carbs": 22.0, "fat": 12.0},
+                {"item_name": "Jeera Rice", "portion": "1 cup (150g)", "calories": 230.0, "protein": 4.5, "carbs": 42.0, "fat": 5.0},
+                {"item_name": "Boondi Raita", "portion": "1 bowl (120g)", "calories": 90.0, "protein": 4.0, "carbs": 8.0, "fat": 4.5},
+                {"item_name": "Gulab Jamun", "portion": "1 piece", "calories": 150.0, "protein": 3.0, "carbs": 26.0, "fat": 5.0}
+            ]
+        else:
+            # Split by delimiters
+            raw_parts = re.split(r",\s*|\s+with\s+|\s+and\s+|\s*\+\s*|\s*&\s*", clean, flags=re.IGNORECASE)
+            for part in raw_parts:
+                p_clean = part.strip()
+                if not p_clean or p_clean in ["a", "an", "the"]:
+                    continue
+                # If part is just "south indian thali" prefix, include base if needed
+                if p_clean in ["south indian thali", "north indian thali", "thali", "buffet", "combo", "meal"]:
+                    continue
+                parsed_c = _parse_heuristic_component(p_clean)
+                items_breakdown.append(parsed_c)
+
+    # If breakdown successfully assembled
+    if items_breakdown and len(items_breakdown) > 1:
+        total_cal_unit = sum(it["calories"] for it in items_breakdown)
+        total_p = sum(it.get("protein", 0.0) for it in items_breakdown)
+        total_c = sum(it.get("carbs", 0.0) for it in items_breakdown)
+        total_f = sum(it.get("fat", 0.0) for it in items_breakdown)
+        total_cal = round(total_cal_unit * qty, 1)
+
+        clean_breakdown = [
+            {"item_name": it["item_name"], "portion": it["portion"], "calories": round(it["calories"], 1)}
+            for it in items_breakdown
+        ]
+
+        return {
+            "parsed_food_name": food.title(),
+            "items_breakdown": clean_breakdown,
+            "serving_description": f"{qty:g} composite meal ({len(items_breakdown)} items itemized)",
+            "calories_per_unit": round(total_cal_unit, 1),
+            "total_calories": total_cal,
+            "protein_g": round(total_p * qty, 1),
+            "carbs_g": round(total_c * qty, 1),
+            "fat_g": round(total_f * qty, 1),
+            "category": "Composite Meal / Thali",
+            "is_junk": False,
+            "healthy_swap": "Opt for steamed rice over fried breads and replace sweets with fresh fruits.",
+            "explanation": f"AI estimated by decomposing {len(items_breakdown)} meal items ({note})",
+            "confidence": "heuristic breakdown"
+        }
+
+    # Single-item fallback estimation
+    single = _parse_heuristic_component(food)
+    total_cal = round(single["calories"] * qty, 1)
 
     return {
         "parsed_food_name": food.title(),
+        "items_breakdown": [],
         "serving_description": f"{qty:g} serving",
-        "calories_per_unit": base_cal,
-        "total_calories": total,
-        "protein_g": round(total * 0.05, 1),
-        "carbs_g": round(total * 0.15, 1),
-        "fat_g": round(total * 0.04, 1),
-        "category": cat,
+        "calories_per_unit": single["calories"],
+        "total_calories": total_cal,
+        "protein_g": round(single.get("protein", total_cal * 0.05) * qty, 1),
+        "carbs_g": round(single.get("carbs", total_cal * 0.15) * qty, 1),
+        "fat_g": round(single.get("fat", total_cal * 0.04) * qty, 1),
+        "category": "Indian Cuisine",
         "is_junk": False,
         "healthy_swap": "",
         "explanation": f"AI estimation ({note})",
@@ -268,6 +546,7 @@ def calculate_food_calories_langgraph(food_name: str, quantity: float = 1.0) -> 
 
     return {
         "food_name": result.get("parsed_food_name") or food_name,
+        "items_breakdown": result.get("items_breakdown", []),
         "quantity": result.get("quantity", quantity),
         "calories": result.get("total_calories", 0.0),
         "calories_per_unit": result.get("calories_per_unit", 0.0),
@@ -474,22 +753,20 @@ def analyze_food_image_langgraph(image_bytes: bytes, mime_type: str = "image/jpe
                     ]
                 }
             ],
-            max_tokens=800,
+            max_tokens=2500,
             temperature=0.1,
-            timeout=30.0
+            timeout=35.0
         )
 
         content = response.choices[0].message.content.strip()
-        
-        # Extract JSON using regex
-        json_match = re.search(r"\{.*\}", content, re.DOTALL)
-        if json_match:
-            data = json.loads(json_match.group(0))
-        else:
-            if content.startswith("```"):
-                content = re.sub(r"^```(?:json)?\s*", "", content)
-                content = re.sub(r"\s*```$", "", content)
-            data = json.loads(content)
+        data = resilient_json_parse(content)
+        if not data:
+            # Fallback regex extraction
+            json_match = re.search(r"\{.*\}", content, re.DOTALL)
+            if json_match:
+                data = json.loads(json_match.group(0))
+            else:
+                data = {}
 
         # Flexible extraction of fields
         food_name = str(data.get("food_name") or data.get("dish_name") or data.get("name") or "Identified Dish")
