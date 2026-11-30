@@ -98,222 +98,115 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 
 /* =========================================
-   SAVED ACCOUNTS ON THIS DEVICE
+   DEVICE ACCOUNT (USE WITHOUT ACCOUNT)
 ========================================= */
 
-function getSavedAccounts() {
-    try {
-        const raw = localStorage.getItem("aeriva_saved_accounts");
-        if (raw) {
-            const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) return arr;
-        }
-    } catch (e) {
-        console.warn("Error reading saved accounts:", e);
-    }
-    return [];
-}
+function updateDeviceAccountButton() {
+    const titleEl = document.getElementById("deviceBtnTitle");
+    const subEl = document.getElementById("deviceBtnSub");
+    if (!titleEl || !subEl) return;
 
-function rememberAccount(name, email, token, user) {
-    if (!email) return;
-    try {
-        let accounts = getSavedAccounts();
-        const normEmail = email.trim().toLowerCase();
-        const existing = accounts.find(a => a.email && a.email.toLowerCase() === normEmail);
-        accounts = accounts.filter(a => a.email && a.email.toLowerCase() !== normEmail);
-        accounts.unshift({
-            name: name || (existing && existing.name) || normEmail.split("@")[0],
-            email: normEmail,
-            token: token || (existing && existing.token) || null,
-            user: user || (existing && existing.user) || null,
-            lastLogin: new Date().toISOString()
-        });
-        accounts = accounts.slice(0, 8);
-        localStorage.setItem("aeriva_saved_accounts", JSON.stringify(accounts));
-        localStorage.setItem("aeriva_last_email", normEmail);
-        renderSavedAccounts();
-    } catch (e) {
-        console.warn("Error saving account:", e);
+    const deviceId = localStorage.getItem("aeriva_device_id");
+    const cachedUserStr = localStorage.getItem("aeriva_user");
+    let isDeviceUser = localStorage.getItem("aeriva_is_device_account") === "true";
+    let userName = "";
+
+    if (cachedUserStr) {
+        try {
+            const u = JSON.parse(cachedUserStr);
+            if (u && (u.is_device_account || (u.email && u.email.includes("@device.aeriva.local")))) {
+                isDeviceUser = true;
+                userName = u.name;
+            }
+        } catch (e) {}
+    }
+
+    if (deviceId && isDeviceUser) {
+        titleEl.textContent = `CONTINUE AS ${userName ? userName.toUpperCase() : "DEVICE ATHLETE"}`;
+        subEl.textContent = "Default account for this device · All data saved";
+    } else {
+        titleEl.textContent = "USE WITHOUT ACCOUNT";
+        subEl.textContent = "Default account on this device · All data saved";
     }
 }
 
-function removeSavedAccount(email, ev) {
-    if (ev) ev.stopPropagation();
-    try {
-        let accounts = getSavedAccounts();
-        const normEmail = email.trim().toLowerCase();
-        accounts = accounts.filter(a => a.email && a.email.toLowerCase() !== normEmail);
-        localStorage.setItem("aeriva_saved_accounts", JSON.stringify(accounts));
-        renderSavedAccounts();
-    } catch (e) {
-        console.warn("Error removing account:", e);
-    }
-}
-
-async function selectSavedAccount(email) {
-    const normEmail = (email || "").trim().toLowerCase();
+async function useDeviceAccount() {
     const loginMessage = document.getElementById("loginMessage");
-
-    let accounts = getSavedAccounts();
-    const acc = accounts.find(a => a.email && a.email.toLowerCase() === normEmail);
-
     if (loginMessage) {
-        loginMessage.textContent = `Signing in as ${normEmail}...`;
+        loginMessage.textContent = "Connecting to device account...";
         loginMessage.style.color = "#C6FF00";
     }
 
-    if (acc && acc.token) {
-        try {
-            authToken = acc.token;
-            localStorage.setItem("aeriva_token", acc.token);
-            localStorage.setItem("aeriva_user_email", acc.email);
-            if (acc.user) {
-                currentUser = acc.user;
-                localStorage.setItem("aeriva_user", JSON.stringify(acc.user));
-            }
-            await loadDashboard();
-            if (loginMessage) loginMessage.textContent = "";
-            return;
-        } catch (err) {
-            console.warn("Direct token sign-in failed, launching Google OAuth:", err);
-            acc.token = null;
-            localStorage.setItem("aeriva_saved_accounts", JSON.stringify(accounts));
+    try {
+        let deviceId = localStorage.getItem("aeriva_device_id");
+        if (!deviceId) {
+            deviceId = "dev_" + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+            localStorage.setItem("aeriva_device_id", deviceId);
         }
-    }
 
-    promptGoogleSignIn();
-}
+        let deviceName = localStorage.getItem("aeriva_device_name") || "ATHLETE";
 
-function promptGoogleSignIn() {
-    const googleWrapper = document.getElementById("googleSignInWrapper");
-    if (googleWrapper) googleWrapper.classList.remove("hidden");
-
-    if (window.google && window.google.accounts && window.google.accounts.id) {
+        let data = null;
         try {
-            google.accounts.id.prompt((notification) => {
-                if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-                    triggerGoogleButton("#googleSignInBtn");
-                }
+            const res = await fetch(`${API}/auth/device`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ device_id: deviceId, name: deviceName })
             });
-            return;
-        } catch (e) {
-            console.warn("Google One Tap prompt error:", e);
+            if (res.ok) {
+                data = await res.json();
+            }
+        } catch (netErr) {
+            console.warn("Backend offline or sleeping, continuing with local device fallback", netErr);
         }
+
+        if (data && data.access_token) {
+            authToken = data.access_token;
+            currentUser = data.user;
+            localStorage.setItem("aeriva_token", authToken);
+            localStorage.setItem("aeriva_user", JSON.stringify(currentUser));
+            localStorage.setItem("aeriva_device_id", data.device_id || deviceId);
+            localStorage.setItem("aeriva_is_device_account", "true");
+        } else {
+            // Local fallback
+            authToken = "device_local_" + deviceId;
+            currentUser = {
+                id: deviceId,
+                name: deviceName,
+                email: `${deviceId}@device.aeriva.local`,
+                is_device_account: true,
+                age: 22,
+                height: 175,
+                weight: 68,
+                health_goal: "Maintain & Build Strength"
+            };
+            localStorage.setItem("aeriva_token", authToken);
+            localStorage.setItem("aeriva_user", JSON.stringify(currentUser));
+            localStorage.setItem("aeriva_device_id", deviceId);
+            localStorage.setItem("aeriva_is_device_account", "true");
+        }
+
+        await loadDashboard();
+        if (loginMessage) loginMessage.textContent = "";
+    } catch (err) {
+        console.error("Device account error:", err);
+        if (loginMessage) loginMessage.textContent = "Ready. Loading dashboard...";
+        await loadDashboard();
     }
-    triggerGoogleButton("#googleSignInBtn");
 }
 
-function toggleDirectLoginForm() {
-    promptGoogleSignIn();
-}
-
-function triggerGoogleButton(containerSelector) {
-    const container = document.querySelector(containerSelector);
-    if (container) {
-        const btn = container.querySelector("div[role=button], button, iframe");
-        if (btn) {
-            btn.click();
-            return;
-        }
-        container.classList.remove("hidden");
-    }
-    if (window.google && window.google.accounts && window.google.accounts.id) {
-        google.accounts.id.prompt();
-    }
+function rememberAccount(name, email) {
+    if (email) localStorage.setItem("aeriva_user_email", email);
 }
 
 function renderSavedAccounts() {
-    const container = document.getElementById("savedAccountsContainer");
-    const list = document.getElementById("savedAccountsList");
-    const googleWrapper = document.getElementById("googleSignInWrapper");
-    if (!container || !list) return;
-
-    let accounts = getSavedAccounts();
-
-    // If local saved accounts list is empty, but we have a cached user email, seed it
-    if (accounts.length === 0) {
-        const cachedEmail = localStorage.getItem("aeriva_user_email") || localStorage.getItem("aeriva_last_email");
-        const cachedUserStr = localStorage.getItem("aeriva_user");
-        let cachedName = "";
-        let cachedUser = null;
-        if (cachedUserStr) {
-            try {
-                cachedUser = JSON.parse(cachedUserStr);
-                cachedName = cachedUser.name || "";
-            } catch (e) {}
-        }
-        if (cachedEmail) {
-            accounts = [{
-                name: cachedName || cachedEmail.split("@")[0],
-                email: cachedEmail.trim().toLowerCase(),
-                token: localStorage.getItem("aeriva_token") || null,
-                user: cachedUser,
-                lastLogin: new Date().toISOString()
-            }];
-            localStorage.setItem("aeriva_saved_accounts", JSON.stringify(accounts));
-        }
-    }
-
-    if (accounts.length === 0) {
-        container.classList.add("hidden");
-        list.innerHTML = "";
-        if (googleWrapper) googleWrapper.classList.remove("hidden");
-        return;
-    }
-
-    container.classList.remove("hidden");
-    if (googleWrapper) googleWrapper.classList.add("hidden");
-
-    // 1. Render all account cards cleanly in a list (each account is 1 consolidated card)
-    const accountsHtml = accounts.map(acc => {
-        const initial = (acc.name || acc.email || "U")[0].toUpperCase();
-        const cleanName = typeof escapeHTML === "function" ? escapeHTML(acc.name || acc.email) : (acc.name || acc.email);
-        const cleanEmail = typeof escapeHTML === "function" ? escapeHTML(acc.email) : acc.email;
-        const safeEmailParam = encodeURIComponent(acc.email).replace(/'/g, "%27");
-        return `
-            <div class="saved-account-card" onclick="selectSavedAccount(decodeURIComponent('${safeEmailParam}'))" title="Continue as ${cleanName}">
-                <div class="saved-account-left">
-                    <div class="saved-account-avatar">${initial}</div>
-                    <div class="saved-account-title-wrap">
-                        <span class="saved-account-name">${cleanName}</span>
-                        <span class="saved-account-email">${cleanEmail}</span>
-                    </div>
-                </div>
-                <div class="saved-account-actions">
-                    <span class="saved-account-sign-btn">Continue →</span>
-                    <button type="button" class="saved-account-remove-btn" onclick="removeSavedAccount(decodeURIComponent('${safeEmailParam}'), event)" title="Remove account from device" aria-label="Remove account">×</button>
-                </div>
-            </div>
-        `;
-    }).join("");
-
-    // 2. Render "Add account" button and trust line ONCE at the bottom of the list!
-    list.innerHTML = `
-        <div class="saved-accounts-items">
-            ${accountsHtml}
-        </div>
-        <div class="saved-accounts-actions-bottom">
-            <button type="button" class="add-account-chip-pink" onclick="promptGoogleSignIn()" title="Sign in with another Google account">
-                <span class="box-icon">□</span>
-                <span>Add account</span>
-            </button>
-            <div class="auth-trust-line">
-                <span class="box-icon">□</span>
-                <span>Protected by Google OAuth 2.0 · FASTAPI BACKEND SECURE ENCRYPTED</span>
-            </div>
-        </div>
-    `;
-
-    // Hide manual form completely
-    const form = document.getElementById("loginForm");
-    if (form) form.classList.add("hidden-form");
+    updateDeviceAccountButton();
 }
 
 
 /* =========================================
    LOGIN / REGISTER SCREEN
 ========================================= */
-
 
 function showLogin() {
     const loginBox = document.getElementById("loginBox");
@@ -326,10 +219,13 @@ function showLogin() {
     if (signInTab) signInTab.classList.add("active");
     if (registerTab) registerTab.classList.remove("active");
 
+    const googleWrapper = document.getElementById("googleSignInWrapper");
+    if (googleWrapper) googleWrapper.classList.remove("hidden");
+
     const loginMessage = document.getElementById("loginMessage");
     if (loginMessage) loginMessage.textContent = "";
 
-    renderSavedAccounts();
+    updateDeviceAccountButton();
 }
 
 
@@ -538,31 +434,72 @@ async function loginUser() {
 
 async function loadDashboard() {
 
-    const response = await fetch(
-        `${API}/me`,
-        {
-            headers: {
-                "Authorization": `Bearer ${authToken}`
-            }
-        }
-    );
-
-    if (!response.ok) {
-        if (response.status === 401) {
-            const errData = await response.json().catch(() => ({}));
-            if (errData.detail === "Invalid or expired token") {
-                logoutUser();
-                throw new Error("Invalid or expired token");
-            }
-        }
-        throw new Error("Authentication failed with status " + response.status);
+    authToken = authToken || localStorage.getItem("aeriva_token");
+    if (!authToken) {
+        showLogin();
+        return;
     }
 
-    currentUser = await response.json();
-    localStorage.setItem("aeriva_user", JSON.stringify(currentUser));
-    if (currentUser.email) {
+    if (authToken.startsWith("device_local_")) {
+        const cachedUserStr = localStorage.getItem("aeriva_user");
+        if (cachedUserStr) {
+            try {
+                currentUser = JSON.parse(cachedUserStr);
+            } catch (e) {}
+        }
+        if (!currentUser) {
+            currentUser = {
+                id: localStorage.getItem("aeriva_device_id") || "device_athlete",
+                name: "ATHLETE",
+                email: "device@aeriva.local",
+                is_device_account: true,
+                age: 22,
+                height: 175,
+                weight: 68,
+                health_goal: "Maintain & Build Strength"
+            };
+        }
+    } else {
+        try {
+            const response = await fetch(
+                `${API}/me`,
+                {
+                    headers: {
+                        "Authorization": `Bearer ${authToken}`
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    const errData = await response.json().catch(() => ({}));
+                    if (errData.detail === "Invalid or expired token") {
+                        logoutUser();
+                        throw new Error("Invalid or expired token");
+                    }
+                }
+                throw new Error("Authentication failed with status " + response.status);
+            }
+
+            currentUser = await response.json();
+            localStorage.setItem("aeriva_user", JSON.stringify(currentUser));
+        } catch (fetchErr) {
+            console.warn("Could not reach /me, checking cached profile:", fetchErr);
+            const cachedUserStr = localStorage.getItem("aeriva_user");
+            if (cachedUserStr) {
+                try {
+                    currentUser = JSON.parse(cachedUserStr);
+                } catch (e) {
+                    throw fetchErr;
+                }
+            } else {
+                throw fetchErr;
+            }
+        }
+    }
+
+    if (currentUser && currentUser.email) {
         localStorage.setItem("aeriva_user_email", currentUser.email);
-        rememberAccount(currentUser.name, currentUser.email);
     }
 
     const authScreen = document.getElementById("authScreen");

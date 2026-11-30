@@ -433,6 +433,75 @@ def login_user(user: UserLogin):
 
 
 # =========================================
+# DEVICE / GUEST AUTHENTICATION (NO ACCOUNT NEEDED)
+# =========================================
+
+class DeviceAuthRequest(BaseModel):
+    device_id: str | None = None
+    name: str | None = None
+
+
+@app.post("/auth/device")
+def auth_device(req: DeviceAuthRequest):
+    """
+    Creates or logs in a persistent device-bound user account.
+    Stores and persists data on the backend database and associates it with this device.
+    """
+    import secrets
+    raw_id = (req.device_id or "").strip()
+    if not raw_id:
+        raw_id = f"dev_{secrets.token_hex(12)}"
+
+    device_email = f"{raw_id.lower()}@device.aeriva.local"
+    name = (req.name or "").strip() or "Device Athlete"
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == device_email).first()
+        if not user:
+            random_pw = secrets.token_urlsafe(32)
+            user = User(
+                name=name,
+                email=device_email,
+                password=hash_password(random_pw),
+                onboarding_completed=True,
+                age=22,
+                height=175.0,
+                weight=68.0,
+                health_goal="Maintain & Build Strength"
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            save_user_to_backup(user)
+
+        token = create_access_token({
+            "sub": str(user.id),
+            "email": user.email,
+            "name": user.name
+        })
+
+        return {
+            "message": "Device authentication successful",
+            "access_token": token,
+            "token_type": "bearer",
+            "device_id": raw_id,
+            "user": {
+                "id": user.id,
+                "name": user.name,
+                "email": user.email,
+                "age": user.age or 22,
+                "height": user.height or 175,
+                "weight": user.weight or 68,
+                "health_goal": user.health_goal or "Maintain & Build Strength",
+                "is_device_account": True
+            }
+        }
+    finally:
+        db.close()
+
+
+# =========================================
 # GOOGLE SIGN-IN & AUTHENTICATION
 # =========================================
 

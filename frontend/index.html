@@ -16,7 +16,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=21.0">
+    <link rel="stylesheet" href="/static/style.css?v=22.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=14.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -150,25 +150,42 @@
                         </button>
                     </div>
 
-                    <!-- LOGIN BOX: ONLY EXISTING GOOGLE ACCOUNT SIGN IN -->
+                    <!-- LOGIN BOX: DIRECT GOOGLE SIGN IN & DEVICE ACCOUNT -->
                     <div id="loginBox">
                         <div class="auth-heading">
                             <h2>
                                 WELCOME<br>BACK
                             </h2>
                             <p>
-                                Pick up where you left off.
+                                Sign in with Google or continue directly on this device.
                             </p>
                         </div>
 
-                        <!-- SAVED ACCOUNTS / QUICK SIGN-IN (SHOWN IF USER LOGGED IN BEFORE ON THIS DEVICE) -->
-                        <div id="savedAccountsContainer" class="saved-accounts-box">
-                            <div id="savedAccountsList" class="saved-accounts-list"></div>
-                        </div>
-
-                        <!-- GOOGLE SIGN IN BUTTON CONTAINER (SHOWN WHEN NO SAVED ACCOUNT, OR FOR SWITCHING) -->
+                        <!-- 1. DIRECT GOOGLE SIGN IN BUTTON -->
                         <div class="google-btn-container" id="googleSignInWrapper">
                             <div id="googleSignInBtn"></div>
+                        </div>
+
+                        <!-- 2. OR DIVIDER -->
+                        <div class="auth-or-divider">
+                            <span>OR</span>
+                        </div>
+
+                        <!-- 3. USE WITHOUT ACCOUNT (DEVICE ACCOUNT) -->
+                        <div class="device-account-box" id="deviceAccountContainer">
+                            <button type="button" class="device-account-btn" id="useDeviceAccountBtn" onclick="useDeviceAccount()">
+                                <div class="device-btn-icon-wrap">⚡</div>
+                                <div class="device-btn-text">
+                                    <span class="device-btn-title" id="deviceBtnTitle">USE WITHOUT ACCOUNT</span>
+                                    <span class="device-btn-sub" id="deviceBtnSub">Default account on this device · All data saved</span>
+                                </div>
+                                <span class="device-btn-arrow">→</span>
+                            </button>
+                        </div>
+
+                        <div class="auth-trust-line">
+                            <span class="box-icon">□</span>
+                            <span>Direct Google OAuth 2.0 or Persistent Local Device Storage</span>
                         </div>
 
                         <p id="loginMessage" class="form-message" aria-live="polite"></p>
@@ -2649,9 +2666,9 @@
     </div>
 
 
-    <script src="/static/app.js?v=21.0"></script>
+    <script src="/static/app.js?v=22.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="/static/aeriva-animations.js?v=21.0" defer></script>
+    <script src="/static/aeriva-animations.js?v=22.0" defer></script>
 
 </body>
 

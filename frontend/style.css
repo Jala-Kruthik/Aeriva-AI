@@ -595,181 +595,118 @@ label {
   font-size: 13px;
 }
 
-/* Saved Accounts List & Container */
-.saved-accounts-box {
-  margin-top: 16px;
-  margin-bottom: 16px;
-}
-
-.saved-accounts-items {
+/* OR Divider between Google and Device Account */
+.auth-or-divider {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 16px;
+  color: #64748B;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.saved-account-card {
+.auth-or-divider::before,
+.auth-or-divider::after {
+  content: "";
+  flex: 1;
+  height: 1.5px;
+  background: #CBD5E1;
+}
+
+/* Device Account Container & Button */
+.device-account-box {
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+.device-account-btn {
+  width: 100%;
   background: var(--white);
-  border: var(--border);
+  border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 4px 4px 0 var(--ink);
   padding: 12px 14px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   cursor: pointer;
+  text-align: left;
   transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
 }
 
-.saved-account-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 3px 3px 0 var(--ink);
+.device-account-btn:hover {
+  background: #F8FAFC;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
   border-color: var(--ink);
 }
 
-.saved-account-card:active {
-  transform: translateY(0);
-  box-shadow: 1px 1px 0 var(--ink);
+.device-account-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
-.saved-account-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-}
-
-.saved-account-avatar {
-  background: var(--electric);
-  color: #FFF;
+.device-btn-icon-wrap {
   width: 38px;
   height: 38px;
-  border-radius: 50%;
+  border-radius: 8px;
+  background: var(--volt);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
-  border: 1.5px solid var(--ink);
-  box-shadow: 1.5px 1.5px 0 var(--ink);
+  font-size: 20px;
+  font-weight: 900;
   flex-shrink: 0;
 }
 
-.saved-account-title-wrap {
+.device-btn-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.saved-account-name {
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 800;
+.device-btn-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
   color: var(--ink);
+  letter-spacing: 0.04em;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.saved-account-email {
+.device-btn-sub {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  color: #475569;
+  color: #64748B;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.saved-account-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.device-btn-arrow {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  transition: transform 0.15s ease;
   flex-shrink: 0;
 }
 
-.saved-account-sign-btn {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  background: var(--volt);
-  color: #000;
-  padding: 5px 10px;
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 1.5px 1.5px 0 var(--ink);
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.saved-account-card:hover .saved-account-sign-btn {
-  background: #B8F000;
-  transform: scale(1.03);
-}
-
-.saved-account-remove-btn {
-  background: transparent;
-  border: none;
-  color: #94A3B8;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 4px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: none;
-}
-
-.saved-account-remove-btn:hover {
-  background: #FEE2E2;
-  color: #EF4444;
-}
-
-/* Actions at the bottom of saved accounts list */
-.saved-accounts-actions-bottom {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-/* Add Account Button */
-.add-account-chip-pink {
-  background: var(--pink);
-  border: var(--border-sm);
-  border-radius: var(--radius-full);
-  box-shadow: 2.5px 2.5px 0 var(--ink);
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 12.5px;
-  text-transform: uppercase;
-  padding: 10px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  width: 100%;
-}
-
-.add-account-chip-pink:hover {
-  transform: translateY(-1.5px);
-  box-shadow: 3.5px 3.5px 0 var(--ink);
-  background: #F472B6;
-}
-
-.add-account-chip-pink:active {
-  transform: translateY(0);
-  box-shadow: 1px 1px 0 var(--ink);
+.device-account-btn:hover .device-btn-arrow {
+  transform: translateX(4px);
+  color: var(--flare);
 }
 
 /* Yellow Email Pill (Preserved for compatibility) */
