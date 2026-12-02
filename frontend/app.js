@@ -7409,52 +7409,59 @@ function switchAccountSection(sectionKey) {
     }
 }
 
-function switchBrandLogo(optionNum) {
-    const logos = {
-        1: "/static/assets/logo-option1-dumbbell.svg",
-        2: "/static/assets/logo-option2-barbell-a.svg",
-        3: "/static/assets/logo-option3-kettlebell.svg",
-        4: "/static/assets/logo-option4-nutrition-bowl.svg",
-        5: "/static/assets/logo-option5-vital-shield.svg",
-        6: "/static/assets/logo-option6-aero-stride.svg"
-    };
-    const chosen = logos[optionNum] || logos[2];
-    localStorage.setItem("aeriva_active_logo", chosen);
-    localStorage.setItem("aeriva_active_logo_id", optionNum);
+const BRAND_LOGO_OPTIONS = {
+    1: { src: "/static/assets/logo-option1-dumbbell.svg", name: "Dumbbell Badge" },
+    2: { src: "/static/assets/logo-option2-barbell-a.svg", name: "Barbell A" },
+    3: { src: "/static/assets/logo-option3-kettlebell.svg", name: "Kettlebell Pulse" },
+    4: { src: "/static/assets/logo-option4-nutrition-bowl.svg", name: "Nutrition Pulse" },
+    5: { src: "/static/assets/logo-option5-vital-shield.svg", name: "Vital Shield" },
+    6: { src: "/static/assets/logo-option6-aero-stride.svg", name: "Aero Stride" }
+};
+
+function applyBrandLogoUI(optionNum, overrideSrc) {
+    const id = BRAND_LOGO_OPTIONS[optionNum] ? optionNum : 2;
+    const entry = BRAND_LOGO_OPTIONS[id];
+    const logoSrc = overrideSrc || entry.src;
+    const logoName = entry.name;
 
     const authLogo = document.getElementById("authBrandLogoImg");
     const hudLogo = document.getElementById("hudBrandLogoImg");
-    if (authLogo) authLogo.src = chosen;
-    if (hudLogo) hudLogo.src = chosen;
+    const authWrap = document.getElementById("authBrandLogoWrap");
+    const hudWrap = document.getElementById("hudBrandLogoWrap");
+    if (authLogo) {
+        authLogo.src = logoSrc;
+        authLogo.alt = `${logoName} — AERIVA Logo`;
+    }
+    if (hudLogo) {
+        hudLogo.src = logoSrc;
+        hudLogo.alt = `${logoName} — AERIVA AI`;
+    }
+    if (authWrap) authWrap.setAttribute("data-logo-name", `${logoName} · AERIVA Logo`);
+    if (hudWrap) hudWrap.setAttribute("data-logo-name", `${logoName} · AERIVA Logo`);
 
-    Object.keys(logos).map(Number).forEach(n => {
+    Object.keys(BRAND_LOGO_OPTIONS).map(Number).forEach(n => {
         const card = document.getElementById(`brandCard-${n}`);
         const btn = document.getElementById(`brandSelectBtn-${n}`);
-        if (card) card.classList.toggle("selected", n === optionNum);
+        if (card) card.classList.toggle("selected", n === id);
         if (btn) {
-            btn.textContent = n === optionNum ? "✓ CURRENT ACTIVE" : "SET ACTIVE";
-            btn.classList.toggle("active-choice", n === optionNum);
+            btn.textContent = n === id ? "✓ CURRENT ACTIVE" : "SET ACTIVE";
+            btn.classList.toggle("active-choice", n === id);
         }
     });
 }
 
-function restoreBrandLogo() {
-    const saved = localStorage.getItem("aeriva_active_logo") || "/static/assets/logo-option2-barbell-a.svg";
-    const savedId = parseInt(localStorage.getItem("aeriva_active_logo_id") || "2");
-    const authLogo = document.getElementById("authBrandLogoImg");
-    const hudLogo = document.getElementById("hudBrandLogoImg");
-    if (authLogo) authLogo.src = saved;
-    if (hudLogo) hudLogo.src = saved;
+function switchBrandLogo(optionNum) {
+    const entry = BRAND_LOGO_OPTIONS[optionNum] || BRAND_LOGO_OPTIONS[2];
+    const id = BRAND_LOGO_OPTIONS[optionNum] ? optionNum : 2;
+    localStorage.setItem("aeriva_active_logo", entry.src);
+    localStorage.setItem("aeriva_active_logo_id", id);
+    applyBrandLogoUI(id, entry.src);
+}
 
-    [1, 2, 3, 4, 5, 6].forEach(n => {
-        const card = document.getElementById(`brandCard-${n}`);
-        const btn = document.getElementById(`brandSelectBtn-${n}`);
-        if (card) card.classList.toggle("selected", n === savedId);
-        if (btn) {
-            btn.textContent = n === savedId ? "✓ CURRENT ACTIVE" : "SET ACTIVE";
-            btn.classList.toggle("active-choice", n === savedId);
-        }
-    });
+function restoreBrandLogo() {
+    const saved = localStorage.getItem("aeriva_active_logo") || BRAND_LOGO_OPTIONS[2].src;
+    const savedId = parseInt(localStorage.getItem("aeriva_active_logo_id") || "2", 10);
+    applyBrandLogoUI(savedId, saved);
 }
 
 async function loadAccountDetailsDashboard() {

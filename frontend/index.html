@@ -16,7 +16,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=29.0">
+    <link rel="stylesheet" href="/static/style.css?v=30.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=19.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -87,8 +87,10 @@
 
                 <!-- TOP BRAND LOCKUP: OPTION 2 BARBELL A + WORDMARK + STICKER + TAGLINE -->
                 <div class="brand-lockup-volt">
-                    <img src="/static/assets/logo-option2-barbell-a.svg" alt="AERIVA Logo" class="volt-badge-logo"
-                        id="authBrandLogoImg" />
+                    <div class="brand-logo-tooltip-wrap" id="authBrandLogoWrap" data-logo-name="Barbell A · AERIVA Logo" tabindex="0">
+                        <img src="/static/assets/logo-option2-barbell-a.svg" alt="Barbell A — AERIVA Logo"
+                            class="volt-badge-logo" id="authBrandLogoImg" />
+                    </div>
                     <div class="brand-title-wrap">
                         <div class="brand-wordmark-row">
                             <span class="brand-wordmark-anton">AERIVA</span>
@@ -580,8 +582,10 @@
             <!-- HEADER -->
             <header class="hud-header">
                 <div class="brand-mini">
-                    <img src="/static/assets/logo-option2-barbell-a.svg" alt="AERIVA AI" class="hud-brand-icon"
-                        id="hudBrandLogoImg" />
+                    <div class="brand-logo-tooltip-wrap" id="hudBrandLogoWrap" data-logo-name="Barbell A · AERIVA Logo" tabindex="0">
+                        <img src="/static/assets/logo-option2-barbell-a.svg" alt="Barbell A — AERIVA AI"
+                            class="hud-brand-icon" id="hudBrandLogoImg" />
+                    </div>
                     <div>
                         <p class="eyebrow">
                             AERIVA HEALTH DASHBOARD
@@ -597,34 +601,6 @@
                         </span>
                         <span class="pill-text">Working</span>
                     </div>
-                </div>
-
-                <!-- LEFT SIDE CORNER DASHBOARD SWITCHER (1 - DAILY ROUTINE / 2 - WHAT TO DO / 3 - PRECAUTIONS) -->
-                <div class="left-corner-switcher" id="leftCornerDashboardSwitcher" role="navigation"
-                    aria-label="Dashboard Switcher">
-                    <span class="left-corner-switcher-label">DASHBOARD:</span>
-                    <button id="cornerTab1Btn" class="corner-dash-btn active" type="button"
-                        onclick="switchDashboardTab('routine')" title="Switch to Dashboard 1: Daily Routine">
-                        <span class="dash-num-tag">1</span>
-                        <span>Routine</span>
-                    </button>
-                    <button id="cornerTab2Btn" class="corner-dash-btn" type="button"
-                        onclick="switchDashboardTab('fitness')" title="Switch to Dashboard 2: What To Do">
-                        <span class="dash-num-tag">2</span>
-                        <span>Move</span>
-                    </button>
-                    <button id="cornerTab3Btn" class="corner-dash-btn" type="button"
-                        onclick="switchDashboardTab('precautions')"
-                        title="Switch to Dashboard 3: Precautions & Guidance">
-                        <span class="dash-num-tag">3</span>
-                        <span>Safety</span>
-                    </button>
-                    <button id="cornerTab4Btn" class="corner-dash-btn" type="button"
-                        onclick="switchDashboardTab('account')" title="Switch to Dashboard 4: Account Details">
-                        <span class="dash-num-tag">4</span>
-                        <span>Account</span>
-                    </button>
-                </div>
                 </div>
 
                 <div class="hud-meta">
@@ -663,6 +639,66 @@
                     </button>
                 </div>
             </header>
+
+            <!-- CENTERED PILL NAVIGATION DOCK (ROUTINE · MOVE · SAFETY · ACCOUNT) -->
+            <div class="dashboard-dock-bar">
+                <nav class="left-corner-switcher" id="leftCornerDashboardSwitcher" role="navigation"
+                    aria-label="Dashboard Switcher">
+                    <button id="cornerTab1Btn" class="corner-dash-btn active" type="button"
+                        onclick="switchDashboardTab('routine')"
+                        data-logo-title="01 · Daily Routine — Habits & Vitals"
+                        aria-label="01 Daily Routine — Habits and Vitals">
+                        <svg class="dock-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="6" y="4" width="12" height="16" rx="2.5"></rect>
+                            <path d="M9.5 4V3a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1"></path>
+                            <path d="M9.5 10h.01"></path>
+                            <path d="M12.5 10h2.5"></path>
+                            <path d="M9.5 14h.01"></path>
+                            <path d="M12.5 14h2.5"></path>
+                        </svg>
+                        <span>Routine</span>
+                    </button>
+                    <button id="cornerTab2Btn" class="corner-dash-btn" type="button"
+                        onclick="switchDashboardTab('fitness')"
+                        data-logo-title="02 · What To Do — Move & Workouts"
+                        aria-label="02 What To Do — Move and Workouts">
+                        <svg class="dock-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6.5 9.5v5"></path>
+                            <path d="M17.5 9.5v5"></path>
+                            <path d="M4 10.5v3"></path>
+                            <path d="M20 10.5v3"></path>
+                            <path d="M6.5 12h11"></path>
+                            <rect x="8.5" y="8" width="2" height="8" rx="0.8"></rect>
+                            <rect x="13.5" y="8" width="2" height="8" rx="0.8"></rect>
+                        </svg>
+                        <span>Move</span>
+                    </button>
+                    <button id="cornerTab3Btn" class="corner-dash-btn" type="button"
+                        onclick="switchDashboardTab('precautions')"
+                        data-logo-title="03 · Precautions & Guidance — Safety"
+                        aria-label="03 Precautions and Guidance — Safety">
+                        <svg class="dock-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3l7 3v5c0 4.5-3 8.2-7 9.8C8 19.2 5 15.5 5 11V6l7-3z"></path>
+                            <path d="M9.5 12.2l1.8 1.8 3.5-3.8"></path>
+                        </svg>
+                        <span>Safety</span>
+                    </button>
+                    <button id="cornerTab4Btn" class="corner-dash-btn" type="button"
+                        onclick="switchDashboardTab('account')"
+                        data-logo-title="04 · Account Details — Profile & Branding"
+                        aria-label="04 Account Details — Profile and Branding">
+                        <svg class="dock-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="8.2" r="3.2"></circle>
+                            <path d="M6 19c.6-3.1 2.9-4.8 6-4.8s5.4 1.7 6 4.8"></path>
+                        </svg>
+                        <span>Account</span>
+                    </button>
+                </nav>
+            </div>
 
 
             <!-- DAILY OVERVIEW & AI TIP (TAB 1 VOLT HERO BANNER) -->
@@ -2793,7 +2829,7 @@
     </div>
 
 
-    <script src="/static/app.js?v=30.0"></script>
+    <script src="/static/app.js?v=31.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="/static/aeriva-animations.js?v=29.0" defer></script>
 
