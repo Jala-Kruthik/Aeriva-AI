@@ -2264,6 +2264,16 @@ body.modal-open {
   display: none !important;
 }
 
+.aeriva-chat-popup.minimized {
+  height: auto !important;
+}
+
+.aeriva-chat-popup.minimized .aeriva-quick-chips,
+.aeriva-chat-popup.minimized .aeriva-messages-area,
+.aeriva-chat-popup.minimized .aeriva-chat-input-bar {
+  display: none !important;
+}
+
 .aeriva-chat-header {
   background: var(--ink);
   color: var(--white);

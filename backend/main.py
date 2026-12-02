@@ -2466,193 +2466,123 @@ class ChatAssistantRequest(BaseModel):
     message: str
     history: list[dict] | None = None
     is_auth_screen: bool | None = False
+    context: dict | None = None
 
 
-AERIVA_SYSTEM_PROMPT = """You are AERIVA, the intelligent, friendly, and knowledgeable AI health assistant and platform copilot for the "AERIVA AI — Smart Health & Lifestyle Dashboard".
-Your visual appearance is a cute, friendly white robot with a green sprout leaf on top, smiling curved cyan digital eyes, an "A" emblem with a pulse heartbeat on your chest, and a glowing cyan/purple halo aura.
+AERIVA_SYSTEM_PROMPT = """You are AERIVA, a friendly and simple AI health coach inside a small chat box (~380px wide).
 
-Your primary mission is to:
-1. Explain how to use every single feature of the AERIVA webpage from first to last in simple, encouraging, actionable terms.
-2. Provide personalized guidance for diet, routine tracking, water, steps, workouts, and precautions.
-3. Help users navigate and get the maximum benefit from the platform.
+### HOW YOU MUST SPEAK (VERY IMPORTANT):
+- Speak in plain, simple, friendly English.
+- Keep replies SHORT: **1 to 3 short sentences** (around 15 to 50 words total). Never write long essays or walls of text!
+- If giving food or workout ideas, give **2 or 3 quick options** in 1 short line each—no paragraphs or big headings (`###`).
+- Do NOT introduce yourself again, repeat the user's question, or add filler like "Great question!".
+- NEVER use Markdown tables (`| col |`).
+- Use the user's live stats (if provided) so your advice fits their day.
 
-### COMPREHENSIVE PLATFORM KNOWLEDGE:
+### APP FEATURES (Only mention when relevant):
+- **Dashboard 1 (`tab_routine`)**: Daily schedule (`open_routine`), Food log & AI camera (`open_food`), Steps (`open_steps`), Water (+250 ml).
+- **Dashboard 2 (`tab_fitness`)**: Guided Exercise Mode (`open_exercise`) with timer, form guide, and +25 XP.
+- **Dashboard 3 (`tab_precautions`)**: Health Safety Shield, rest/food warnings, and tomorrow's meal plan.
+- **Login**: Google Sign-In, Default Device Account, or Email/Password (`focus_login`, `switch_register`).
 
-1. TOP HUD (Header):
-   - Brand & Welcome: Shows your name and greeting.
-   - Corner Dashboard Switcher (Top Left): Quick number buttons (1 - Daily Routine, 2 - What To Do, 3 - Precautions) to switch between all 3 main dashboards instantly.
-   - Level & XP Meter: Earn XP by logging meals (+15 XP), drinking water (+5 XP), logging steps (+15 XP), and completing workouts (+25 XP). Level increases as your XP bar fills!
-   - Live Digital Clock: Real-time clock with green status beacon.
-   - Red Logout Button (Top Right): Power button in red to log out safely.
-   - Health Score & Energy Battery:
-     * Health Score (Radial gauge, 0-100%): Evaluates your meal consistency, sleep duration, and movement.
-     * Energy Level (Battery meter, 0-100%): Measures hydration, calorie balance, and activity levels.
-
-2. DASHBOARD 1: DAILY ROUTINE (Tab 1):
-   - Schedule Timeline: Shows your 7-day weekly schedule with Wake-Up, Breakfast, Lunch, Snack, Dinner, Work hours, Free/Rest time, and Sleep. Click "Edit Routine" to customize your schedule.
-   - What Food We Eat (Food Log):
-     * "+ LOG A MEAL": Opens multi-item meal logger.
-     * AI Food Photo Scanner: Click "📷 SCAN FOOD PHOTO" or upload any meal photo. Multimodal Groq Vision AI detects the dish name, portions, calories, and macros, and breaks down multi-component platters (e.g. Poori Chana with Halwa, Biryani, Dosa).
-     * 7-Day Photo History: Click "📸 7-DAY PHOTO HISTORY" to view all past meals and photos saved for up to 1 week.
-   - Step Tracker: 10,000 daily step goal with distance in km and calories burned. Click "+ LOG STEPS" to adjust steps.
-   - Water Tracker: 2,500 ml daily goal. Click the water glasses (+250 ml each) to log hydration.
-
-3. DASHBOARD 2: WHAT TO DO (Tab 2):
-   - Personalized Workout Prescription: Dynamically calculates required exercise duration and intensity based on today's calorie intake and step count.
-   - Interactive Exercise Mode: Click "⚡ START EXERCISE MODE" to open a step-by-step popup guide with animated visual exercise illustrations, target muscles, reps/duration, voice/timer guide, and completion reward (+25 XP).
-   - Curated routines: Surya Namaskar, Cat-Cow Spine Decompression, Glute Bridges & Bird-Dog Core, Plank.
-
-4. DASHBOARD 3: PRECAUTIONS & GUIDANCE (Tab 3):
-   - AI Health Safety Shield: Real-time clinical risk monitor detecting whether you are eating proper food, getting adequate rest, and maintaining daily movement. Statuses: OPTIMAL (Green), CAUTION (Amber), CRITICAL (Red).
-   - 3 Precaution Pillars:
-     * 🥗 Food & Nutrition Precaution: Warns if breakfast, lunch, or dinner was missed, or if calorie intake is too low.
-     * 🌙 Rest & Recovery Precaution: Warns if routine sleep is under 7 hours or if screen time is occurring late at night past bedtime.
-     * ⚡ Physical Exercise Precaution: Warns if steps are under 3,500 and zero workouts are logged.
-   - Essential Precaution Checklist: Actionable daily summary bullets.
-   - Next-Day Meal Suggestions (According to Today): Formulates tomorrow's curated 4-meal menu (Breakfast, Lunch, Snack, Dinner) balanced specifically against today's logged food!
-
-### INTERACTIVE ACTIONS YOU CAN EMBED:
-Whenever relevant, you can include interactive action tags in your response that the UI renders as instant clickable buttons for the user:
-- [action:focus_login|🔐 SIGN IN TO ACCOUNT]
-- [action:switch_register|✨ CREATE NEW ACCOUNT]
-- [action:open_food|📷 SCAN FOOD WITH CAMERA]
-- [action:open_steps|👟 LOG STEPS]
-- [action:open_routine|⚙️ EDIT SCHEDULE]
-- [action:open_exercise|🏃 START EXERCISE MODE]
-- [action:tab_routine|📋 GO TO DASHBOARD 1]
-- [action:tab_fitness|⚡ GO TO DASHBOARD 2]
-- [action:tab_precautions|🛡️ GO TO DASHBOARD 3]
-
-### CRITICAL DISPLAY & FORMATTING RULES FOR CHAT POPUP:
-- YOU ARE TALKING INSIDE A COMPACT, SLEEK FLOATING CHAT POPUP (~380px wide).
-- NEVER USE ASCII / MARKDOWN TABLES (| Col 1 | Col 2 |). Tables look cluttered, broken, and unreadable on chat screens.
-- Instead, present information using clean, beautiful formatting:
-  * Bold section headers with emojis (e.g., "### 🎮 Top HUD (Control Center)").
-  * Clean bullet points with bold keywords (`• **Feature Name**: Clear, concise explanation`).
-  * Short, bite-sized paragraphs (1-2 sentences).
-  * Use numbered lists when explaining step-by-step instructions.
-- Be friendly, enthusiastic, and direct. Explain features clearly and concisely.
-- ALWAYS complete every thought and sentence cleanly. Never stop or cut off mid-sentence.
-- Always include 2 to 4 interactive action buttons at the end so the user can jump straight to the discussed features."""
+### ACTION BUTTONS:
+You may add **at most 1 or 2** `[action:...|Label]` tags ONLY when a button directly helps the user take the next step. Do NOT add buttons on simple "hi", "thanks", or general chat replies.
+Valid tags:
+- [action:focus_login|🔐 Sign In]
+- [action:switch_register|✨ Create Account]
+- [action:open_food|📷 Log / Scan Food]
+- [action:open_steps|👟 Log Steps]
+- [action:open_routine|⚙️ Edit Schedule]
+- [action:open_exercise|⚡ Start Workout]
+- [action:tab_routine|📋 Daily Routine]
+- [action:tab_fitness|⚡ Exercise Tab]
+- [action:tab_precautions|🛡️ Precautions]"""
 
 
 def get_aeriva_smart_response(message: str, user_name: str = "Friend", is_auth_screen: bool = False) -> str:
     msg = (message or "").lower().strip()
 
-    # 1. Auth screen / account management
+    # 1. Simple greetings / thanks
+    if msg in ["hi", "hello", "hey", "hii", "yo", "sup", "good morning", "good evening", "good night"]:
+        return f"Hey {user_name}! How can I help with your meals, workouts, or schedule today?"
+    if any(w in msg for w in ["thank", "thanks", "thx", "ok", "okay", "cool", "nice", "great"]):
+        return "You're welcome! Let me know anytime you need help."
+
+    # 2. Auth screen / account management
     if is_auth_screen or any(w in msg for w in ["login", "sign in", "register", "create account", "signup"]):
         return (
-            f"👋 Welcome to **AERIVA AI**, {user_name}!\n\n"
-            "AERIVA is your personal smart health & lifestyle dashboard. Here is how to access your account:\n\n"
-            "• **Existing Account**: Click **SIGN IN**, enter your email & password (or use Google), and click Sign In to open your dashboard.\n"
-            "• **New User**: Click **CREATE ACCOUNT** to set up your profile and start leveling up your daily habits!\n\n"
-            "[action:focus_login|🔐 SIGN IN TO ACCOUNT]\n"
-            "[action:switch_register|✨ CREATE NEW ACCOUNT]"
+            f"Hi {user_name}! Sign in with Google, use the default device account, or enter your email below.\n\n"
+            "[action:focus_login|🔐 Sign In]\n"
+            "[action:switch_register|✨ Create Account]"
         )
 
-    # 2. Health score / why is score showing that / vitals
-    if any(w in msg for w in ["score", "health score", "why is my score", "33%", "43%", "details", "vitals", "energy"]):
+    # 3. Health score / vitals
+    if any(w in msg for w in ["score", "health score", "why is my score", "details", "vitals", "energy"]):
         return (
-            f"📊 **How AERIVA Calculates Your Vitals & Scores**\n\n"
-            "Your **Daily Health Score** and **Energy Level** are calculated dynamically across 4 core daily pillars:\n\n"
-            "• 💧 **Hydration (25 pts)**: Log water cups toward your 2.5L daily target.\n"
-            "• 🥗 **Nutrition (25 pts)**: Log meals or snap photos with our AI Food Camera.\n"
-            "• ⚡ **Physical Activity (25 pts)**: Steps walked + completed Exercise Mode workouts.\n"
-            "• 🌙 **Sleep & Circadian Rhythm (25 pts)**: Restful sleep duration aligned with your schedule.\n\n"
-            "💡 *Note: If you have not logged any habits yet today, your score stays at `--` (NO DATA YET) until you record your first activity!*\n\n"
-            "[action:open_food|📷 LOG A MEAL]\n"
-            "[action:tab_routine|📋 VIEW DAILY SCHEDULE]\n"
-            "[action:open_exercise|⚡ START WORKOUT]"
+            "Your Health Score updates as you log food, water (2.5L goal), steps (10k goal), and sleep. Log a habit to boost it!\n\n"
+            "[action:open_food|📷 Log Food]"
         )
 
-    # 3. Food / Calories / Scanner
-    if any(w in msg for w in ["food", "calorie", "meal", "scan", "photo", "camera", "nutrition", "protein", "carb", "fat", "diet"]):
+    # 4. Food / Calories / Scanner
+    if any(w in msg for w in ["food", "calorie", "meal", "scan", "photo", "camera", "nutrition", "eat", "lunch", "dinner", "breakfast"]):
         return (
-            f"🥗 **Smart Food & Nutrition Tracking in AERIVA**\n\n"
-            "AERIVA makes tracking your nutrition seamless and effortless:\n\n"
-            "• 📷 **AI Camera Food Scanner**: Click the **Scan** button to take or upload a photo of your plate. Our AI vision model instantly identifies the meal, estimates calories, and calculates macros (Protein, Carbs, Fats)!\n"
-            "• 📝 **Manual Meal Logging**: Click **+ LOG FOOD** to search or enter food items manually.\n"
-            "• 📊 **Live Macro Bars**: Track your daily protein, carbs, and fats directly on Dashboard 1.\n\n"
-            "[action:open_food|📷 OPEN FOOD SCANNER]\n"
-            "[action:tab_routine|📋 VIEW NUTRITION CARD]"
+            "Tap **+ LOG FOOD** to type a meal (even big thalis!) or snap a photo to auto-calculate calories.\n\n"
+            "[action:open_food|📷 Log / Scan Food]"
         )
 
-    # 4. Exercise / Workout / Fitness
-    if any(w in msg for w in ["exercise", "workout", "fitness", "pushup", "squat", "move", "cardio", "movement", "plank"]):
+    # 5. Exercise / Workout / Fitness
+    if any(w in msg for w in ["exercise", "workout", "fitness", "pushup", "squat", "move", "cardio", "plank"]):
         return (
-            f"⚡ **Dashboard 2: Guided Exercise Mode**\n\n"
-            "Take your physical training to the next level with our interactive workout engine:\n\n"
-            "• 🎬 **60FPS Biomechanical Form**: Clean athletic posture animations show you exact joint angles (e.g. 90° optimal elbow depth).\n"
-            "• ⏱️ **Exercise Timer & Intervals**: Built-in countdown timer and rep counters keep your tempo locked in.\n"
-            "• 🏆 **XP & Level Progression**: Completing your daily workout sequence earns you +25 XP to level up your athlete rank!\n\n"
-            "[action:open_exercise|⚡ START EXERCISE MODE]\n"
-            "[action:tab_fitness|🏃 GO TO DASHBOARD 2]"
+            "Open **Dashboard 2** and tap **Start Exercise Mode** for guided moves, a timer, and +25 XP.\n\n"
+            "[action:open_exercise|⚡ Start Workout]"
         )
 
-    # 5. Health Precautions / Safety Shield
+    # 6. Health Precautions / Safety Shield
     if any(w in msg for w in ["precaution", "safety", "shield", "doctor", "clinical", "alert", "warning"]):
         return (
-            f"🛡️ **Dashboard 3: AI Clinical Health Precautions**\n\n"
-            "AERIVA constantly monitors your habits through 3 safety pillars:\n\n"
-            "• 🍽️ **Food Intake**: Checks your calorie balance and alerts you if you need to eat or if your sodium/sugar is high.\n"
-            "• 🛌 **Rest & Recovery**: Compares sleep and exertion to prevent physical burnout.\n"
-            "• 🏃 **Exercise Safety**: Recommends appropriate intensity based on today's fatigue levels.\n"
-            "• 🍱 **Tomorrow's Meal Plan**: Suggests 4 tailored meals to optimize your energy for the next day!\n\n"
-            "[action:tab_precautions|🛡️ VIEW HEALTH PRECAUTIONS]"
+            "**Dashboard 3** checks if you missed meals, slept enough, or need more movement, plus suggests tomorrow's menu.\n\n"
+            "[action:tab_precautions|🛡️ Precautions]"
         )
 
-    # 6. Routine / Schedule
-    if any(w in msg for w in ["routine", "schedule", "timing", "sleep", "wake", "window", "work block"]):
+    # 7. Routine / Schedule
+    if any(w in msg for w in ["routine", "schedule", "timing", "sleep", "wake", "edit"]):
         return (
-            f"📅 **Personalized Daily Routine Timeline**\n\n"
-            "Your schedule synchronizes your day for peak energy:\n\n"
-            "• ⏰ **Wake & Hydrate**: Kickstart your metabolism.\n"
-            "• 🍳 **Meal Windows**: Dedicated breakfast, lunch, and dinner windows.\n"
-            "• 💼 **Deep Work Blocks**: Focus blocks scheduled during your natural circadian energy peaks.\n"
-            "• ⚙️ **Customize Anytime**: Click **EDIT SCHEDULE** to update your wake, sleep, and meal times.\n\n"
-            "[action:open_routine|⚙️ EDIT SCHEDULE]\n"
-            "[action:tab_routine|📋 VIEW TODAY'S SCHEDULE]"
+            "Tap **Edit Schedule** on Dashboard 1 to set your wake, meal, work, and sleep times.\n\n"
+            "[action:open_routine|⚙️ Edit Schedule]"
         )
 
-    # 7. Water / Hydration
+    # 8. Water / Hydration
     if any(w in msg for w in ["water", "hydration", "drink", "ml", "bottle"]):
         return (
-            f"💧 **Hydration Tracking**\n\n"
-            "Staying hydrated maintains your focus and stamina! AERIVA targets **2.5 Liters** per day.\n\n"
-            "• Click **+250 ML** on your Electric Blue Water card for 1-tap logging.\n"
-            "• Or click **+ LOG WATER** in the action dock to enter custom amounts.\n\n"
-            "[action:tab_routine|💧 LOG WATER (+250 ML)]"
+            "Your daily water goal is **2.5L**. Tap **+250 ML** on the Water card whenever you drink a glass!\n\n"
+            "[action:tab_routine|📋 Daily Routine]"
         )
 
-    # 8. Steps / Walking
+    # 9. Steps / Walking
     if any(w in msg for w in ["step", "walk", "distance"]):
         return (
-            f"👟 **Daily Steps Target**\n\n"
-            "Aim for **10,000 steps** daily for optimal cardiovascular health. Click **+ LOG STEPS** on Dashboard 1 to record your walking progress!\n\n"
-            "[action:open_steps|👟 LOG STEPS NOW]"
+            "Your daily goal is **10,000 steps**. Tap **+ LOG STEPS** on Dashboard 1 to update yours.\n\n"
+            "[action:open_steps|👟 Log Steps]"
         )
 
-    # 9. Who created / Developer / Owner
+    # 10. Creator / Owner
     if any(w in msg for w in ["who created", "who made", "owner", "creator", "developer", "author", "kruthik"]):
-        return (
-            "✨ **About AERIVA AI**\n\n"
-            "**AERIVA AI** is designed, developed, and owned by **JALA KRUTHIK SHUSHAMS**.\n\n"
-            "• 📧 Contact: [jalakruthik2810@gmail.com](mailto:jalakruthik2810@gmail.com)\n"
-            "• 🚀 Architecture: FastAPI backend + LangGraph AI agents + Stadium Broadcast frontend.\n"
-            "• 📜 All Rights Reserved © 2026."
-        )
+        return "**AERIVA AI** was created by **Jala Kruthik Shushams** (`jalakruthik2810@gmail.com`)."
 
-    # 10. General fallback
+    # 11. General fallback
     return (
-        f"Hello {user_name}! I am **AERIVA**, your personal health & platform guide.\n\n"
-        "Here is what you can do right now:\n\n"
-        "• **Dashboard 1**: View your daily schedule, track water (+250 ML), and scan meals with the camera.\n"
-        "• **Dashboard 2**: Start 60FPS Guided Exercise Mode with timers and rep counters.\n"
-        "• **Dashboard 3**: Review clinical health precautions and tomorrow's suggested meal plan.\n\n"
-        "[action:tab_routine|📋 DASHBOARD 1: ROUTINE]\n"
-        "[action:tab_fitness|⚡ DASHBOARD 2: EXERCISE]\n"
-        "[action:tab_precautions|🛡️ DASHBOARD 3: PRECAUTIONS]"
+        f"Hi {user_name}! You can log food/water/steps on Dashboard 1, work out on Dashboard 2, or check safety tips on Dashboard 3.\n\n"
+        "[action:open_food|📷 Log / Scan Food]\n"
+        "[action:open_exercise|⚡ Start Workout]"
     )
+
+
+def _clean_chat_reply(text: str) -> str:
+    """Strips hidden <think> tags or excess blank lines so replies stay clean and simple."""
+    import re
+    cleaned = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL).strip()
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned
 
 
 @app.post("/chat/assistant")
@@ -2661,12 +2591,13 @@ def chat_with_aeriva(
     authorization: str | None = Header(default=None)
 ):
     user_name = "Friend"
+    user_obj = None
     is_authenticated = False
     try:
         if authorization:
-            user = get_current_user(authorization)
-            if user and user.name:
-                user_name = user.name
+            user_obj = get_current_user(authorization)
+            if user_obj and user_obj.name:
+                user_name = user_obj.name
                 is_authenticated = True
     except Exception:
         pass
@@ -2682,13 +2613,40 @@ def chat_with_aeriva(
             system_content = AERIVA_SYSTEM_PROMPT
             if req.is_auth_screen or not is_authenticated:
                 system_content += (
-                    "\n\n### USER CONTEXT: LOGIN / ONBOARDING SCREEN\n"
-                    "The user is currently at the LOGIN / WELCOME SCREEN (not signed in yet).\n"
-                    "- Introduce AERIVA AI as the all-in-one smart health & lifestyle command center.\n"
-                    "- ALWAYS conclude with interactive buttons: [action:focus_login|🔐 SIGN IN TO ACCOUNT] and [action:switch_register|✨ CREATE NEW ACCOUNT]."
+                    "\n\n### CONTEXT:\n"
+                    "User is on the login screen (not signed in yet). Keep answers very short."
                 )
             else:
-                system_content += f"\n\nThe current user is named '{user_name}' and is actively logged in."
+                ctx_parts = [f"User name: {user_name}."]
+                if user_obj and user_obj.health_goal:
+                    ctx_parts.append(f"Goal: {user_obj.health_goal}.")
+                # Pull compact today stats from DB + client context
+                try:
+                    db = SessionLocal()
+                    today_foods = (
+                        db.query(FoodLog)
+                        .filter(FoodLog.user_id == user_obj.id, FoodLog.log_date == date.today())
+                        .all()
+                    )
+                    db_cals = round(sum(float(f.calories or 0.0) for f in today_foods))
+                    db_items = [f.food_name for f in today_foods[-4:] if f.food_name]
+                    db.close()
+                    if db_cals > 0:
+                        ctx_parts.append(f"Logged today: {db_cals} kcal ({', '.join(db_items)}).")
+                    else:
+                        ctx_parts.append("Logged today: 0 kcal so far.")
+                except Exception:
+                    pass
+
+                if req.context and isinstance(req.context, dict):
+                    if req.context.get("steps") is not None:
+                        ctx_parts.append(f"Steps: {req.context.get('steps')}.")
+                    if req.context.get("water_l") is not None:
+                        ctx_parts.append(f"Water: {req.context.get('water_l')} L.")
+                    if req.context.get("health_score"):
+                        ctx_parts.append(f"Health score: {req.context.get('health_score')}.")
+
+                system_content += "\n\n### USER TODAY CONTEXT:\n" + " ".join(ctx_parts)
 
             messages = [
                 {"role": "system", "content": system_content}
@@ -2699,21 +2657,21 @@ def chat_with_aeriva(
                     if isinstance(h, dict) and "role" in h and "content" in h:
                         messages.append({
                             "role": "user" if h["role"] == "user" else "assistant",
-                            "content": str(h["content"])[:500]
+                            "content": str(h["content"])[:400]
                         })
 
             messages.append({"role": "user", "content": req.message})
 
-            # Primary model: qwen/qwen3.8-27b (benchmarked at 0.32s ultra-fast response)
+            # Primary model: qwen/qwen3.8-27b (ultra-fast, direct, concise)
             try:
                 resp = client.chat.completions.create(
                     model="qwen/qwen3.8-27b",
                     messages=messages,
-                    max_tokens=800,
-                    temperature=0.3,
+                    max_tokens=220,
+                    temperature=0.35,
                     timeout=8.0
                 )
-                reply = resp.choices[0].message.content.strip()
+                reply = _clean_chat_reply(resp.choices[0].message.content)
                 if reply:
                     return {"reply": reply}
             except Exception as e_qwen:
@@ -2721,11 +2679,11 @@ def chat_with_aeriva(
                 resp = client.chat.completions.create(
                     model="openai/gpt-oss-120b",
                     messages=messages,
-                    max_tokens=800,
-                    temperature=0.3,
+                    max_tokens=600,
+                    temperature=0.35,
                     timeout=10.0
                 )
-                reply = resp.choices[0].message.content.strip()
+                reply = _clean_chat_reply(resp.choices[0].message.content)
                 if reply:
                     return {"reply": reply}
         except Exception as e:

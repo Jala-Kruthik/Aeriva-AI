@@ -5990,30 +5990,10 @@ function isUserOnLoginScreen() {
 }
 
 // Initial welcoming message on the login screen
-const AERIVA_LOGIN_GREETING = `👋 Welcome to **AERIVA AI — Smart Health & Lifestyle Dashboard**! I'm **AERIVA**, your personal AI health copilot!
-
-🌟 **What is this webpage?**
-AERIVA is your all-in-one personal wellness command center designed to optimize your daily health:
-• 📅 **Personalized Routine**: Sync your meal times, work hours, hydration, and sleep rhythm.
-• 📷 **AI Food Photo Scanner**: Snap photos of your meals for instant dish recognition, calories, and macros.
-• ⚡ **Interactive Exercise Mode**: Guided workouts with animated form tips, live rep counters, and interval timers.
-• 🛡️ **AI Health Safety Shield**: Real-time clinical precaution engine guarding your nutrition, sleep, and physical activity.
-
-🔐 **To Get Started**:
-• **Already have an account?** Enter your email & password and click **Sign In** to open your dashboard.
-• **Don't have an account yet?** Click **Create Account** to register your profile in 30 seconds!`;
+const AERIVA_LOGIN_GREETING = `Hi! I'm **AERIVA**. Sign in with Google, your device account, or email to get started.\n\n[action:focus_login|🔐 Sign In]`;
 
 // Initial welcoming message on the authenticated dashboard
-const AERIVA_INITIAL_GREETING = `👋 Hi there! I'm **AERIVA**, your personal AI Health & Platform Copilot!
-
-I am here to guide and assist you across every single corner of this application:
-• **Dashboard 1 (Daily Routine)**: Track your schedule, meal times, sleep rhythm, water cups, and log meals with the AI photo scanner.
-• **Dashboard 2 (Exercise Mode)**: Interactive guided workout circuits with rep counters, interval timers, and form tips.
-• **Dashboard 3 (Precautions & Safety)**: Health safety shields, real-time precautions, and AI next-day meal suggestions.
-
-💡 *Tip: You can **drag my floating avatar or this window anywhere** across your screen!*
-
-Select a quick topic above or ask me anything!`;
+const AERIVA_INITIAL_GREETING = `Hey! I'm **AERIVA**, your health coach. Ask me anything about your meals, workouts, or schedule.`;
 
 function updateAerivaQuickChips() {
     const chipsContainer = document.querySelector(".aeriva-quick-chips");
@@ -6021,19 +6001,17 @@ function updateAerivaQuickChips() {
 
     if (isUserOnLoginScreen()) {
         chipsContainer.innerHTML = `
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('What is this webpage and what can it do?')">🌟 What is AERIVA?</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I create a new account?')">✨ Create Account</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I sign in to my account?')">🔐 How to Sign In</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('What health features are inside once I log in?')">🛡️ Health Features</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('What can AERIVA do?')">🌟 What is AERIVA?</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I sign in?')">🔐 How to Sign In</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I create an account?')">✨ Create Account</button>
         `;
     } else {
         chipsContainer.innerHTML = `
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('What does this webpage do? Give me a full tour.')">🗺️ Full Tour</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How is my Health Score and Energy calculated?')">📊 Health Score</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I log my food using a photo?')">📷 Scan Food</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How does Exercise Mode work in Dashboard 2?')">⚡ Exercise Mode</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('Explain Dashboard 3 Health Precautions and Safety Shield.')">🛡️ Precautions</button>
-            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I edit my daily routine schedule?')">⚙️ Edit Routine</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('What can I do on this app?')">🗺️ Quick Guide</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I log or scan food?')">📷 Log Food</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How is my Health Score calculated?')">📊 Health Score</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('How do I start a workout?')">⚡ Workout</button>
+            <button type="button" class="chip-btn" onclick="sendAerivaQuickPrompt('What is on the Precautions tab?')">🛡️ Precautions</button>
         `;
     }
 }
@@ -6316,18 +6294,8 @@ function toggleAerivaChat(forceOpen = null) {
         if (list && list.children.length === 0) {
             if (isUserOnLoginScreen()) {
                 appendAerivaMessage("bot", AERIVA_LOGIN_GREETING);
-                const starterLoginActions = `
-[action:focus_login|🔐 SIGN IN TO ACCOUNT]
-[action:switch_register|✨ CREATE NEW ACCOUNT]`;
-                appendAerivaMessage("bot", starterLoginActions);
             } else {
                 appendAerivaMessage("bot", AERIVA_INITIAL_GREETING);
-                const starterActions = `
-[action:tab_routine|📋 DASHBOARD 1: ROUTINE]
-[action:tab_fitness|⚡ DASHBOARD 2: EXERCISES]
-[action:tab_precautions|🛡️ DASHBOARD 3: PRECAUTIONS]
-[action:open_food|📷 SCAN FOOD WITH CAMERA]`;
-                appendAerivaMessage("bot", starterActions);
             }
         }
     } else {
@@ -6353,7 +6321,6 @@ function clearAerivaChat() {
         updateAerivaQuickChips();
         if (isUserOnLoginScreen()) {
             appendAerivaMessage("bot", AERIVA_LOGIN_GREETING);
-            appendAerivaMessage("bot", `[action:focus_login|🔐 SIGN IN TO ACCOUNT]\n[action:switch_register|✨ CREATE NEW ACCOUNT]`);
         } else {
             appendAerivaMessage("bot", AERIVA_INITIAL_GREETING);
         }
@@ -6361,6 +6328,8 @@ function clearAerivaChat() {
 }
 
 function sendAerivaQuickPrompt(promptText) {
+    const popup = document.getElementById("aerivaChatPopup");
+    if (popup) popup.classList.remove("minimized");
     toggleAerivaChat(true);
     sendAerivaMessage(promptText);
 }
@@ -6376,61 +6345,48 @@ function handleAerivaChatSubmit(e) {
 }
 
 function getClientAerivaFallback(userText, isAuth) {
-    const t = (userText || "").toLowerCase();
+    const t = (userText || "").toLowerCase().trim();
+    if (t === "hi" || t === "hello" || t === "hey") {
+        return "Hey! How can I help with your meals, workouts, or schedule today?";
+    }
     if (isAuth || t.includes("login") || t.includes("sign in") || t.includes("register") || t.includes("account")) {
-        return `👋 Welcome to **AERIVA AI**!\n\n` +
-               `• If you already have an account: [action:focus_login|🔐 Sign In To Existing Account]\n` +
-               `• If you are new here: [action:switch_register|✨ Create A New Account]`;
+        return `Sign in with Google, your device account, or email below.\n\n[action:focus_login|🔐 Sign In]`;
     }
-    if (t.includes("score") || t.includes("health score") || t.includes("energy") || t.includes("vitals") || t.includes("33") || t.includes("details")) {
-        return `📊 **Daily Health Score & Energy Calculation**\n\n` +
-               `Your Health Score and Energy Level track your daily habits across 4 pillars: Sleep, Hydration (+250ml cups), Nutrition (logged meals), and Physical Activity (steps and workouts).\n\n` +
-               `💡 *If you haven't given or logged any details yet today, your score stays at **-- (NO DATA YET)** until you record your first habit!*\n\n` +
-               `• [action:open_food|📷 Log Food / Scan Meal]\n` +
-               `• [action:tab_routine|📋 View Routine Timeline]\n` +
-               `• [action:open_exercise|⚡ Start Exercise Mode]`;
+    if (t.includes("score") || t.includes("health score") || t.includes("energy") || t.includes("vitals") || t.includes("details")) {
+        return `Your Health Score updates from your daily food, water (2.5L), steps (10k), and sleep.\n\n[action:open_food|📷 Log Meal]`;
     }
-    if (t.includes("food") || t.includes("meal") || t.includes("calorie") || t.includes("scan") || t.includes("nutrition")) {
-        return `🥗 **Food & Calorie Tracking**\n\n` +
-               `AERIVA lets you log food with our AI Camera Scanner or manual entry:\n\n` +
-               `• [action:open_food|📷 Open AI Food Camera Scanner]\n` +
-               `• [action:tab_routine|📋 View Today's Meal Windows]`;
+    if (t.includes("food") || t.includes("meal") || t.includes("calorie") || t.includes("scan") || t.includes("nutrition") || t.includes("eat")) {
+        return `Tap **+ LOG FOOD** to type any meal or scan a photo for instant calories.\n\n[action:open_food|📷 Log / Scan Food]`;
     }
     if (t.includes("exercise") || t.includes("workout") || t.includes("fitness") || t.includes("pushup") || t.includes("squat") || t.includes("move")) {
-        return `⚡ **Guided Exercise Mode (Dashboard 2)**\n\n` +
-               `Follow 60FPS athletic form posture tracking, interval countdown timers, and rep counters (+25 XP awarded upon completion)!\n\n` +
-               `• [action:open_exercise|⚡ Start Guided Exercise Mode]\n` +
-               `• [action:tab_fitness|🏃 Go to Dashboard 2]`;
+        return `Go to **Dashboard 2** and tap **Start Exercise Mode** for guided moves and +25 XP.\n\n[action:open_exercise|⚡ Start Workout]`;
     }
     if (t.includes("precaution") || t.includes("safety") || t.includes("shield")) {
-        return `🛡️ **Health Precautions & Safety Shield (Dashboard 3)**\n\n` +
-               `Monitors your food balance, rest/recovery, and physical exertion to keep you safe from burnout.\n\n` +
-               `• [action:tab_precautions|🛡️ Open Dashboard 3 Precautions]`;
+        return `**Dashboard 3** warns you about missed meals, low sleep, or low steps, and plans tomorrow's meals.\n\n[action:tab_precautions|🛡️ Precautions]`;
     }
     if (t.includes("routine") || t.includes("schedule") || t.includes("edit") || t.includes("sleep")) {
-        return `📅 **Daily Schedule & Routine**\n\n` +
-               `Synchronizes your meal windows, hydration, and deep work blocks.\n\n` +
-               `• [action:open_routine|⚙️ Edit Schedule Timings]\n` +
-               `• [action:tab_routine|📋 View Today's Schedule]`;
+        return `Tap **Edit Schedule** on Dashboard 1 to set your wake, meal, and sleep times.\n\n[action:open_routine|⚙️ Edit Schedule]`;
     }
     if (t.includes("water") || t.includes("hydration") || t.includes("drink")) {
-        return `💧 **Hydration Tracking**\n\n` +
-               `Drink water to boost focus and metabolism! Tap **+250 ML** on your Water card anytime.\n\n` +
-               `• [action:tab_routine|📋 View Water Card]`;
+        return `Tap **+250 ML** on your Water card anytime to reach your 2.5L daily goal.\n\n[action:tab_routine|📋 Daily Routine]`;
     }
     if (t.includes("step") || t.includes("walk")) {
-        return `👟 **Daily Step Counter**\n\n` +
-               `Aim for 10,000 steps daily. Log your step counts directly to gain XP.\n\n` +
-               `• [action:open_steps|👟 Log Steps Now]`;
+        return `Tap **+ LOG STEPS** on Dashboard 1 to track toward your 10,000-step goal.\n\n[action:open_steps|👟 Log Steps]`;
     }
-    return `Hi! I'm **AERIVA**, your personal platform copilot. Here is your quick navigation guide:\n\n` +
-           `• **Dashboard 1 (Routine)**: Daily schedule, hydration, and AI meal scanner.\n` +
-           `• **Dashboard 2 (Move)**: 60FPS guided exercises, posture guide, timers, and reps.\n` +
-           `• **Dashboard 3 (Safety)**: Clinical precautions, recovery index, and tomorrow's meal plan.\n\n` +
-           `• [action:tab_routine|📋 Dashboard 1: Daily Routine]\n` +
-           `• [action:tab_fitness|⚡ Dashboard 2: Exercise Mode]\n` +
-           `• [action:tab_precautions|🛡️ Dashboard 3: Health Precautions]\n` +
-           `• [action:open_food|📷 Scan Meal with Camera]`;
+    return `You can log food, water & steps on Dashboard 1, work out on Dashboard 2, or check safety tips on Dashboard 3.\n\n[action:open_food|📷 Log / Scan Food]`;
+}
+
+function getAerivaClientContext() {
+    try {
+        const waterKey = typeof getWaterStorageKey === "function" ? getWaterStorageKey() : null;
+        const stepKey = typeof getStepStorageKey === "function" ? getStepStorageKey() : null;
+        const waterL = waterKey ? (parseFloat(localStorage.getItem(waterKey)) || waterAmount || 0) : (waterAmount || 0);
+        const steps = stepKey ? (parseInt(localStorage.getItem(stepKey)) || 0) : 0;
+        const healthVal = document.getElementById("healthValue")?.textContent || "--";
+        return { water_l: Number(waterL.toFixed(2)), steps, health_score: healthVal };
+    } catch (_) {
+        return {};
+    }
 }
 
 async function sendAerivaMessage(userText) {
@@ -6461,7 +6417,8 @@ async function sendAerivaMessage(userText) {
             body: JSON.stringify({
                 message: userText,
                 history: aerivaChatHistory.slice(-8),
-                is_auth_screen: onLoginScreen
+                is_auth_screen: onLoginScreen,
+                context: onLoginScreen ? {} : getAerivaClientContext()
             })
         });
 
