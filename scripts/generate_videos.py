@@ -31,10 +31,10 @@ def main():
         sys.exit(1)
 
     provider, _ = cfg
-    print(f"Generating {len(EXERCISE_VIDEO_SPECS)} AI exercise videos using {provider.upper()}...")
+    print(f"Generating {len(EXERCISE_VIDEO_SPECS)} photorealistic real-human exercise videos using {provider.upper()}...")
     ok_count = 0
     for key in EXERCISE_VIDEO_SPECS:
-        print(f" -> Generating {key} from {EXERCISE_VIDEO_SPECS[key]['image']}...")
+        print(f" -> Generating {key} (real-human demo)...")
         res = generate_exercise_video(key)
         if res and res.exists():
             print(f"    Saved: {res}")

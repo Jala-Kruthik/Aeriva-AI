@@ -1,17 +1,19 @@
 """
-AERIVA AI — Real Image-to-Video Exercise Generator
-Uses each exercise's athlete character image (athlete-*.jpg) with real
-Image-to-Video generative AI models:
-  - Google Veo (GEMINI_API_KEY or AERIVA_VIDEO_API_KEY)
-  - Runway Gen-3 / Gen-4 (RUNWAY_API_KEY or AERIVA_VIDEO_API_KEY)
-  - Fal.ai / Kling (FAL_KEY or AERIVA_VIDEO_API_KEY)
-Never synthesizes fake shaking-photo clips.
+AERIVA AI — Real-Human AI Exercise Video Generator
+Generates photorealistic looping MP4 videos of a REAL HUMAN fitness coach
+performing each exercise step-by-step with proper form.
+
+Supported AI Video providers (set one in .env):
+  - GEMINI_API_KEY   -> Google Gemini Omni 1.2 Flash (via Gemini API plugin) or Veo
+  - RUNWAY_API_KEY   -> Runway Gen-4 Turbo text-to-video
+  - FAL_KEY          -> Kling text-to-video via Fal.ai
 """
 
 from __future__ import annotations
 
-import base64
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Dict
@@ -21,6 +23,18 @@ import requests
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 VIDEOS_DIR = FRONTEND_DIR / "videos"
+OMNI_PLUGIN_SCRIPT = (
+    Path.home()
+    / ".gemini"
+    / "config"
+    / "plugins"
+    / "gemini-api"
+    / "skills"
+    / "gemini-omni-flash-api"
+    / "scripts"
+    / "video"
+    / "generate_video.py"
+)
 
 EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
     "pushup": {
@@ -29,7 +43,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "INCLINE / KNEE PUSH-UPS",
         "muscles": "CHEST • TRICEPS • CORE",
         "cues": ("PLANK READY · BRACE CORE", "LOWER CHEST TO 90°", "HOLD 90° · ELBOWS 45°", "PRESS UP & EXHALE"),
-        "ai_prompt": "Animate this exact athletic trainer character performing smooth step-by-step push-ups in the same gym studio: lower chest steadily until elbows reach 90 degrees, pause briefly, press back up to full arm extension, stable camera, natural full-body joint articulation, seamless loop.",
+        "ai_prompt": "Photorealistic real human personal trainer in athletic gym wear performing strict push-ups on a fitness mat, side-angle full-body shot, lowering chest steadily to 90-degree elbow bend then pressing smoothly back up, bright clean studio gym, steady tripod camera, no text overlays, seamless loop.",
     },
     "squat": {
         "file": "squat.mp4",
@@ -37,7 +51,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "BODYWEIGHT SQUATS TO REACH",
         "muscles": "QUADS • GLUTES • SHOULDERS",
         "cues": ("STAND TALL · CHEST UP", "HINGE HIPS & DESCEND", "90° PARALLEL HOLD", "DRIVE HEELS · REACH UP"),
-        "ai_prompt": "Animate this exact athletic trainer character performing smooth step-by-step bodyweight squats in the same gym: hinge hips back, bend knees down to 90 degrees parallel thighs with knees tracking toes, then stand tall reaching arms overhead, steady camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human fitness coach in athletic wear performing bodyweight squats to overhead arm reach, three-quarter front full-body view from head to sneakers, hinging hips back until thighs are parallel to floor then standing tall reaching arms overhead, bright modern gym, steady tripod camera, no text overlays, seamless loop.",
     },
     "plank": {
         "file": "plank.mp4",
@@ -45,7 +59,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "FOREARM PLANK HOLD",
         "muscles": "DEEP CORE • SHOULDERS",
         "cues": ("ALIGN HEAD TO HEELS", "BRACE ABS · SQUEEZE GLUTES", "STEADY NASAL BREATHING", "HOLD NEUTRAL SPINE"),
-        "ai_prompt": "Animate this exact athletic trainer holding a strict forearm plank with subtle realistic diaphragmatic breathing, core engagement, and slight shoulder stabilization micro-motion, steady camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human athlete holding a perfect forearm plank on a dark exercise mat, side full-body view showing straight line from head to heels, subtle realistic breathing motion, bright clean gym studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "jumping_jacks": {
         "file": "jumping-jacks.mp4",
@@ -53,7 +67,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "JUMPING JACKS CARDIO",
         "muscles": "FULL BODY • CARDIO",
         "cues": ("FEET TOGETHER · ARMS DOWN", "JUMP WIDE · SWEEP ARMS UP", "CLAP OVERHEAD PEAK", "LAND SOFTLY · RETURN"),
-        "ai_prompt": "Animate this exact athletic trainer character performing full rhythmic jumping jacks step by step: start feet together arms down, jump legs wide while sweeping both arms overhead cleanly, then jump back smoothly with knees soft, steady wide framing showing head to toes, seamless loop.",
+        "ai_prompt": "Photorealistic real human fitness trainer performing crisp full-body jumping jacks, front wide camera showing full body head to shoes, jumping feet wide while clapping arms overhead then returning smoothly with soft knees, bright clean gym studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "cat_cow": {
         "file": "cat-cow.mp4",
@@ -61,7 +75,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "CAT-COW SPINAL FLOW",
         "muscles": "SPINE • LOWER BACK • CORE",
         "cues": ("TABLETOP NEUTRAL", "INHALE · ARCH COW POSE", "OPEN CHEST & TAILBONE", "EXHALE · ROUND CAT SPINE"),
-        "ai_prompt": "Animate this exact trainer on a yoga mat performing slow controlled cat-cow spinal flexion and extension step by step: inhale dipping belly and lifting chest/head into cow pose, exhale rounding spine high and tucking chin into cat pose, steady side camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human yoga instructor on a mat performing slow controlled cat-cow spinal stretch, side full-body view, alternating between arching belly down with chest lifted and rounding upper spine high with chin tucked, serene sunlit studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "glute_bridge": {
         "file": "glute-bridge.mp4",
@@ -69,7 +83,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "GLUTE BRIDGE & CORE",
         "muscles": "GLUTES • HAMSTRINGS",
         "cues": ("FEET FLAT · KNEES BENT", "DRIVE HIPS UPWARD", "SQUEEZE GLUTES · 2S HOLD", "LOWER WITH CONTROL"),
-        "ai_prompt": "Animate this exact trainer lying supine on a yoga mat performing glute bridges step by step: drive through heels lifting hips smoothly into a straight knee-to-shoulder bridge, hold 2 seconds at the top, lower hips slowly to mat, steady side camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human fitness trainer lying on a mat with knees bent performing glute bridges, side full-body camera, driving hips smoothly upward into a straight shoulder-to-knee bridge, pausing briefly at the top, and lowering slowly, bright clean studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "childs_pose": {
         "file": "childs-pose.mp4",
@@ -77,7 +91,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "CHILD'S POSE HIP OPENER",
         "muscles": "HIPS • LUMBAR • LATS",
         "cues": ("SINK HIPS TO HEELS", "EXTEND ARMS FORWARD", "DEEP BELLY INHALE", "RELEASE LOWER BACK"),
-        "ai_prompt": "Animate this exact trainer in child's pose gently sinking hips back onto heels, walking fingertips slightly forward, and breathing deeply into ribcage expansion, serene steady camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human yoga coach resting in deep child's pose on a mat, side full-body view, hips settled onto heels with arms extended forward and gentle slow breathing expansion along the ribcage, calm sunlit studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "surya_namaskar": {
         "file": "surya-namaskar.mp4",
@@ -85,7 +99,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "SURYA NAMASKAR FLOW",
         "muscles": "FULL BODY MOBILITY",
         "cues": ("INHALE · REACH HIGH", "EXHALE · FORWARD FOLD", "COBRA & DOWNWARD DOG", "RETURN TO HEART CENTER"),
-        "ai_prompt": "Animate this exact trainer flowing smoothly through Sun Salutation yoga postures step by step: prayer pose, overhead reach, forward fold, plank, cobra upward stretch, downward facing dog, and return, steady camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human yoga practitioner flowing smoothly through Sun Salutation (Surya Namaskar) on a mat, side full-body view, moving cleanly from overhead reach to forward fold, plank, cobra upward stretch, and downward facing dog, bright peaceful studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "warmup": {
         "file": "warmup.mp4",
@@ -93,7 +107,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "DYNAMIC WARMUP & TWISTS",
         "muscles": "SHOULDERS • SPINE • HIPS",
         "cues": ("BRISK ARM SWINGS", "ROTATE TORSO GENTLY", "OPEN CHEST & RIB CAGE", "WARM JOINTS STEADILY"),
-        "ai_prompt": "Animate this exact trainer performing a brisk standing dynamic warmup with controlled arm circles, shoulder rolls, and torso rotations step by step, steady full-body framing, seamless loop.",
+        "ai_prompt": "Photorealistic real human athletic coach performing a standing dynamic warmup with controlled arm circles and torso twists, full-body front view head to sneakers, bright clean gym studio, steady tripod camera, no text overlays, seamless loop.",
     },
     "walk_jog": {
         "file": "walk-jog.mp4",
@@ -101,7 +115,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "BRISK WALK-JOG INTERVALS",
         "muscles": "CARDIO • CALVES • STAMINA",
         "cues": ("UPRIGHT POSTURE", "DRIVE KNEES IN CADENCE", "LAND SOFTLY MIDFOOT", "STEADY RHYTHMIC BREATH"),
-        "ai_prompt": "Animate this exact trainer jogging lightly in place with natural alternating high-knee stride and synchronized arm swings step by step, steady full-body framing, seamless loop.",
+        "ai_prompt": "Photorealistic real human athlete jogging lightly in place with rhythmic knee lift and natural opposite-arm swing, full-body three-quarter front view, bright clean studio gym, steady tripod camera, no text overlays, seamless loop.",
     },
     "stretching": {
         "file": "stretching.mp4",
@@ -109,7 +123,7 @@ EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
         "title": "FULL BODY RECOVERY STRETCH",
         "muscles": "POSTERIOR CHAIN • LATS",
         "cues": ("RELAX SHOULDERS DOWN", "DEEP DIAPHRAGM INHALE", "LENGTHEN SPINE GENTLY", "EXHALE TENSION AWAY"),
-        "ai_prompt": "Animate this exact trainer performing gentle full-body cool-down stretches with overhead elongation and calm deep breathing, steady camera, seamless loop.",
+        "ai_prompt": "Photorealistic real human fitness coach performing slow standing overhead reach and gentle side-bend cool-down stretches, full-body front view, calm bright studio gym, steady tripod camera, no text overlays, seamless loop.",
     },
 }
 
@@ -168,14 +182,14 @@ def has_real_exercise_video(raw_key: str, title: str = "") -> bool:
 
 
 def get_configured_video_provider() -> tuple[str, str] | None:
-    """Returns (provider_name, api_key) if a true Image-to-Video AI key is configured."""
+    """Returns (provider_name, api_key) if a true AI Video key is configured."""
     explicit_provider = os.getenv("AERIVA_VIDEO_PROVIDER", "").strip().lower()
     explicit_key = os.getenv("AERIVA_VIDEO_API_KEY", "").strip()
     if explicit_key:
-        return (explicit_provider or "runway", explicit_key)
+        return (explicit_provider or "gemini_omni", explicit_key)
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     if gemini_key:
-        return ("veo", gemini_key)
+        return ("gemini_omni", gemini_key)
     runway_key = os.getenv("RUNWAY_API_KEY", "").strip()
     if runway_key:
         return ("runway", runway_key)
@@ -185,18 +199,41 @@ def get_configured_video_provider() -> tuple[str, str] | None:
     return None
 
 
-def _generate_with_runway(api_key: str, img_path: Path, prompt: str, out_path: Path) -> bool:
-    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+def _generate_with_gemini_omni(api_key: str, prompt: str, out_path: Path) -> bool:
+    """Uses Gemini Omni 1.2 Flash text-to-video (real human trainer) via plugin script or Veo fallback."""
+    if OMNI_PLUGIN_SCRIPT.exists():
+        env = dict(os.environ)
+        env["GEMINI_API_KEY"] = api_key
+        res = subprocess.run(
+            [
+                sys.executable,
+                str(OMNI_PLUGIN_SCRIPT),
+                prompt,
+                "--duration", "8",
+                "--aspect-ratio", "16:9",
+                "--resolution", "720p",
+                "--output", str(out_path),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        if res.returncode == 0 and out_path.exists() and out_path.stat().st_size > 20_000:
+            return True
+    return _generate_with_veo(api_key, prompt, out_path)
+
+
+def _generate_with_runway(api_key: str, prompt: str, out_path: Path) -> bool:
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "X-Runway-Version": "2024-11-06",
     }
     resp = requests.post(
-        "https://api.dev.runwayml.com/v1/image_to_video",
+        "https://api.dev.runwayml.com/v1/text_to_video",
         headers=headers,
         json={
-            "promptImage": f"data:image/jpeg;base64,{img_b64}",
             "promptText": prompt,
             "model": "gen4_turbo",
             "duration": 5,
@@ -219,17 +256,13 @@ def _generate_with_runway(api_key: str, img_path: Path, prompt: str, out_path: P
     return False
 
 
-def _generate_with_veo(api_key: str, img_path: Path, prompt: str, out_path: Path) -> bool:
-    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+def _generate_with_veo(api_key: str, prompt: str, out_path: Path) -> bool:
     headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
     resp = requests.post(
         "https://generativelanguage.googleapis.com/v1beta/models/veo-2.0-generate-001:predictLongRunning",
         headers=headers,
         json={
-            "instances": [{
-                "prompt": prompt,
-                "image": {"bytesBase64Encoded": img_b64, "mimeType": "image/jpeg"},
-            }],
+            "instances": [{"prompt": prompt}],
             "parameters": {"aspectRatio": "16:9", "durationSeconds": 6},
         },
         timeout=30,
@@ -254,15 +287,13 @@ def _generate_with_veo(api_key: str, img_path: Path, prompt: str, out_path: Path
     return False
 
 
-def _generate_with_kling_fal(api_key: str, img_path: Path, prompt: str, out_path: Path) -> bool:
-    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+def _generate_with_kling_fal(api_key: str, prompt: str, out_path: Path) -> bool:
     headers = {"Authorization": f"Key {api_key}", "Content-Type": "application/json"}
     resp = requests.post(
-        "https://queue.fal.run/fal-ai/kling-video/v1.6/standard/image-to-video",
+        "https://queue.fal.run/fal-ai/kling-video/v1.6/standard/text-to-video",
         headers=headers,
         json={
             "prompt": prompt,
-            "image_url": f"data:image/jpeg;base64,{img_b64}",
             "duration": "5",
             "aspect_ratio": "16:9",
         },
@@ -290,9 +321,8 @@ def _generate_with_kling_fal(api_key: str, img_path: Path, prompt: str, out_path
 
 def generate_exercise_video(raw_key: str, force: bool = False) -> Path | None:
     """
-    Returns an existing real AI-generated .mp4 clip, or calls a configured
-    Image-to-Video provider (Veo / Runway / Kling) using that exercise's athlete image.
-    Returns None if no Video AI provider key is configured.
+    Returns an existing real-human AI-generated .mp4 clip, or generates one
+    via Gemini Omni 1.2 Flash / Veo / Runway / Kling if an API key is configured.
     """
     key = normalize_exercise_key(raw_key)
     spec = EXERCISE_VIDEO_SPECS[key]
@@ -305,17 +335,16 @@ def generate_exercise_video(raw_key: str, force: bool = False) -> Path | None:
         return None
 
     provider, api_key = cfg
-    img_path = FRONTEND_DIR / spec["image"]
-    if not img_path.exists():
-        return None
     VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
 
     ok = False
-    if provider == "veo":
-        ok = _generate_with_veo(api_key, img_path, spec["ai_prompt"], out_path)
+    if provider in ("gemini_omni", "omni", "gemini"):
+        ok = _generate_with_gemini_omni(api_key, spec["ai_prompt"], out_path)
+    elif provider == "veo":
+        ok = _generate_with_veo(api_key, spec["ai_prompt"], out_path)
     elif provider == "kling":
-        ok = _generate_with_kling_fal(api_key, img_path, spec["ai_prompt"], out_path)
+        ok = _generate_with_kling_fal(api_key, spec["ai_prompt"], out_path)
     else:
-        ok = _generate_with_runway(api_key, img_path, spec["ai_prompt"], out_path)
+        ok = _generate_with_runway(api_key, spec["ai_prompt"], out_path)
 
     return out_path if (ok and out_path.exists()) else None
