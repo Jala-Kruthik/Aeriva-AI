@@ -16,7 +16,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=24.0">
+    <link rel="stylesheet" href="/static/style.css?v=25.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=16.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -642,6 +642,31 @@
                     <p id="aiSuggestion">
                         Keep your energy up. Drink water and don't skip lunch.
                     </p>
+                </div>
+            </div>
+
+            <!-- FULL-DAY UNLOGGED FOOD SIREN ALERT BANNER -->
+            <div id="fullDayFoodSirenBanner" class="food-siren-banner hidden" role="alert" aria-live="polite">
+                <div class="food-siren-left">
+                    <div class="siren-beacon" aria-hidden="true">
+                        <span class="siren-emoji">🚨</span>
+                    </div>
+                    <div class="food-siren-copy">
+                        <div class="food-siren-kicker" id="foodSirenKicker">🚨 FULL DAY FOOD LOG ALERT</div>
+                        <h3 class="food-siren-title" id="foodSirenTitle">No food logged yet! Please log what you ate today.</h3>
+                        <p class="food-siren-desc" id="foodSirenDesc">You haven't logged any meals for the full day. Log your food to keep your calories and Health Score accurate.</p>
+                    </div>
+                </div>
+                <div class="food-siren-actions">
+                    <button type="button" class="siren-primary-btn" onclick="openFoodModal()">
+                        <span>🚨</span> LOG FOOD NOW
+                    </button>
+                    <button type="button" class="siren-scan-btn" onclick="openFoodModal(null, true)">
+                        📷 SCAN PHOTO
+                    </button>
+                    <button type="button" class="siren-dismiss-btn" onclick="dismissFoodSirenBanner()" title="Dismiss alert for now" aria-label="Dismiss alert">
+                        ✕
+                    </button>
                 </div>
             </div>
 
@@ -2663,7 +2688,7 @@
     </div>
 
 
-    <script src="/static/app.js?v=24.0"></script>
+    <script src="/static/app.js?v=25.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="/static/aeriva-animations.js?v=24.0" defer></script>
 

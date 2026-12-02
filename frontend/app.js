@@ -687,6 +687,10 @@ async function loadHealthPrecautions() {
         const foodSev = (food.status || "OPTIMAL").toLowerCase();
         if (foodCard) {
             foodCard.className = `precaution-pillar-card status-${foodSev}`;
+            const foodIconEl = foodCard.querySelector(".pillar-icon");
+            if (foodIconEl) {
+                foodIconEl.textContent = food.icon || (foodSev === "critical" ? "🚨" : "🥗");
+            }
         }
         if (foodTag) {
             foodTag.className = `pillar-status-tag ${foodSev}`;
@@ -695,6 +699,12 @@ async function loadHealthPrecautions() {
         if (foodMsg) foodMsg.textContent = food.message || "Balanced food intake detected.";
         if (foodRec) foodRec.textContent = food.recommendation || "Maintain wholesome meals.";
         if (foodBtn && food.action_label) foodBtn.textContent = food.action_label;
+        if (foodSev === "critical" && bannerIcon) {
+            bannerIcon.textContent = "🚨";
+        }
+        if (typeof data.yesterday_unlogged === "boolean") {
+            updateFoodSirenAlert(currentTodayFoods, data.yesterday_unlogged);
+        }
 
         // 4. Rest Precaution Pillar
         const rest = data.rest || {};
@@ -748,11 +758,15 @@ function fallbackHealthPrecautions(steps, exerciseMins) {
 
     // Client-side quick calculation
     const hasFoods = currentTodayFoods && currentTodayFoods.length > 0;
+    const foodCardEl = document.getElementById("precautionFoodCard");
+    const foodIconEl = foodCardEl ? foodCardEl.querySelector(".pillar-icon") : null;
     if (!hasFoods) {
-        if (foodTag) { foodTag.className = "pillar-status-tag critical"; foodTag.textContent = "NO FOOD LOGGED"; }
-        if (foodMsg) foodMsg.textContent = "You have not logged any food today. Skipping meals causes blood sugar drop and metabolic fatigue.";
-        if (foodRec) foodRec.textContent = "Eat a balanced meal with lentils, vegetables, and complex carbohydrates immediately.";
+        if (foodIconEl) foodIconEl.textContent = "🚨";
+        if (foodTag) { foodTag.className = "pillar-status-tag critical"; foodTag.textContent = "🚨 NO FOOD LOGGED"; }
+        if (foodMsg) foodMsg.textContent = "🚨 You have not logged any food today! Please log what you ate so AERIVA can track your calories.";
+        if (foodRec) foodRec.textContent = "Tap + LOG MEAL NOW to log breakfast, lunch, or dinner.";
     } else {
+        if (foodIconEl) foodIconEl.textContent = "🥗";
         if (foodTag) { foodTag.className = "pillar-status-tag optimal"; foodTag.textContent = "MEALS LOGGED"; }
         if (foodMsg) foodMsg.textContent = "You have logged meals for today. Keep maintaining balanced portion control.";
         if (foodRec) foodRec.textContent = "Drink plenty of water and avoid processed sweets.";
@@ -2071,6 +2085,52 @@ async function promptMealOnLogin() {
     return;
 }
 
+// Full-day unlogged food siren alert manager
+let aerivaYesterdayUnlogged = false;
+
+function dismissFoodSirenBanner() {
+    const banner = document.getElementById("fullDayFoodSirenBanner");
+    if (banner) banner.classList.add("hidden");
+    const todayStr = new Date().toISOString().slice(0, 10);
+    sessionStorage.setItem(`aeriva_food_siren_dismissed_${todayStr}`, "true");
+}
+window.dismissFoodSirenBanner = dismissFoodSirenBanner;
+
+function updateFoodSirenAlert(foods, yesterdayUnlogged = null) {
+    if (typeof yesterdayUnlogged === "boolean") {
+        aerivaYesterdayUnlogged = yesterdayUnlogged;
+    }
+
+    const banner = document.getElementById("fullDayFoodSirenBanner");
+    const kicker = document.getElementById("foodSirenKicker");
+    const title = document.getElementById("foodSirenTitle");
+    const desc = document.getElementById("foodSirenDesc");
+
+    const hasFood = Array.isArray(foods) && foods.length > 0;
+    if (hasFood) {
+        if (banner) banner.classList.add("hidden");
+        return;
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dismissedThisSession = sessionStorage.getItem(`aeriva_food_siren_dismissed_${todayStr}`) === "true";
+    const hour = new Date().getHours();
+    const isFullDay = hour >= 18 || aerivaYesterdayUnlogged;
+
+    if (banner && !dismissedThisSession) {
+        banner.classList.remove("hidden");
+        if (isFullDay) {
+            if (kicker) kicker.textContent = "🚨 FULL DAY NO FOOD LOGGED";
+            if (title) title.textContent = "You haven't logged any food for the full day!";
+            if (desc) desc.textContent = "Please log what you ate today so your calories, Health Score, and precautions stay accurate.";
+        } else {
+            if (kicker) kicker.textContent = "🚨 FOOD LOG REMINDER";
+            if (title) title.textContent = "No meals logged yet today — please log your food!";
+            if (desc) desc.textContent = "Log your breakfast, lunch, or snack manually or snap a quick meal photo.";
+        }
+    }
+}
+
 // Load Today's Food & Calculate Total Calories & Diet Advisor
 async function loadFood() {
     authToken = authToken || localStorage.getItem("aeriva_token");
@@ -2094,20 +2154,39 @@ async function loadFood() {
 
         if (!foods.length) {
             currentTodayFoods = [];
+            const hour = new Date().getHours();
+            const isFullDay = hour >= 18 || aerivaYesterdayUnlogged;
             if (list) {
                 list.innerHTML = `
-                    <div class="empty-state">
-                        No meals logged yet today.
+                    <div class="food-list-siren-box" role="alert">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <div class="siren-beacon-sm" aria-hidden="true">🚨</div>
+                            <div>
+                                <div style="font-weight: 800; font-size: 12.5px; color: #C81E09;">
+                                    ${isFullDay ? "🚨 Full day without food logged!" : "🚨 No food logged today!"}
+                                </div>
+                                <div style="font-size: 11px; color: #334155;">
+                                    Please log what you ate today.
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="mini-button" style="background: var(--flare); color: #fff; border-color: var(--ink); font-weight: 800; white-space: nowrap;" onclick="openFoodModal()">
+                            + LOG FOOD
+                        </button>
                     </div>
                 `;
             }
             if (calorieStat) calorieStat.textContent = "0";
+            updateFoodSirenAlert([]);
             updateDietAdvisor([]);
+            updateSuggestion();
             loadSmartExerciseRecommender(0);
             loadNextDaySuggestions();
             loadHealthPrecautions();
             return;
         }
+
+        updateFoodSirenAlert(foods);
 
         let totalCalories = 0;
 
@@ -5362,44 +5441,28 @@ function timeToMinutes(time) {
 
 
 function updateSuggestion() {
+    const element = document.getElementById("aiSuggestion");
+    if (!element) return;
 
-    const element =
-        document.getElementById(
-            "aiSuggestion"
-        );
+    const hour = new Date().getHours();
+    const hasLoggedFood = Array.isArray(currentTodayFoods) && currentTodayFoods.length > 0;
 
-
-    const hour =
-        new Date().getHours();
-
-
-    if (hour < 8) {
-
-        element.textContent =
-            "Good morning! Start your day with water and a healthy breakfast.";
-
-    } else if (hour < 12) {
-
-        element.textContent =
-            "Keep your energy up. Stay hydrated and avoid skipping lunch.";
-
-    } else if (hour < 17) {
-
-        element.textContent =
-            "Take a short movement break and keep working toward your hydration goal.";
-
-    } else if (hour < 21) {
-
-        element.textContent =
-            "It's a good time for today's workout. Complete one exercise quest.";
-
-    } else {
-
-        element.textContent =
-            "Wind down for the day and prepare for a consistent sleep schedule.";
-
+    if (!hasLoggedFood && (hour >= 12 || aerivaYesterdayUnlogged)) {
+        element.textContent = "🚨 Full day alert: You haven't logged any food today! Tap + LOG FOOD now.";
+        return;
     }
 
+    if (hour < 8) {
+        element.textContent = "Good morning! Start your day with water and a healthy breakfast.";
+    } else if (hour < 12) {
+        element.textContent = "Keep your energy up. Stay hydrated and avoid skipping lunch.";
+    } else if (hour < 17) {
+        element.textContent = "Take a short movement break and keep working toward your hydration goal.";
+    } else if (hour < 21) {
+        element.textContent = "It's a good time for today's workout. Complete one exercise quest.";
+    } else {
+        element.textContent = "Wind down for the day and prepare for a consistent sleep schedule.";
+    }
 }
 
 

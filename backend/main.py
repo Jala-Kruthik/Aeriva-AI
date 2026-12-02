@@ -2182,12 +2182,19 @@ def get_health_precautions(
         from datetime import datetime, time
 
         today = date.today()
+        yesterday = today - timedelta(days=1)
         # 1. Fetch today's food logs
         food_logs = (
             db.query(FoodLog)
             .filter(FoodLog.user_id == user.id, FoodLog.log_date == today)
             .all()
         )
+        yesterday_logs_count = (
+            db.query(FoodLog)
+            .filter(FoodLog.user_id == user.id, FoodLog.log_date == yesterday)
+            .count()
+        )
+        yesterday_unlogged = (yesterday_logs_count == 0)
 
         total_cals = sum([float(f.calories or 0.0) for f in food_logs])
         logged_meals = set([f.meal_type.lower() for f in food_logs if f.meal_type])
@@ -2230,12 +2237,16 @@ def get_health_precautions(
 
         if len(food_logs) == 0:
             food_status = "CRITICAL"
-            food_badge = "NO FOOD LOGGED TODAY"
+            is_full_day_miss = (current_hour >= 18.0) or yesterday_unlogged
+            food_badge = "🚨 FULL DAY NO FOOD LOGGED" if is_full_day_miss else "🚨 NO FOOD LOGGED TODAY"
             food_color = "#EF4444"
-            food_icon = "⚠️"
-            food_msg = "You have not logged any meals today! Skipping food leads to acute hypoglycemia, cognitive fog, and metabolic slowdown."
-            food_rec = "Eat a balanced meal containing complex carbs, lean protein (dal, paneer, eggs), and fresh vegetables right now."
-            food_action = "+ LOG MEAL NOW"
+            food_icon = "🚨"
+            if is_full_day_miss:
+                food_msg = "🚨 Full-day alert: You haven't logged any meals! Please log what you ate so AERIVA can track your calories and health score."
+            else:
+                food_msg = "🚨 You have not logged any meals yet today! Please log your food so AERIVA can track your nutrition and calories."
+            food_rec = "Tap + LOG MEAL NOW to record your breakfast, lunch, or dinner."
+            food_action = "🚨 + LOG FOOD NOW"
         elif len(missing_meals) > 0:
             food_status = "WARNING"
             food_badge = f"MISSED {', '.join(missing_meals).upper()}"
@@ -2384,6 +2395,8 @@ def get_health_precautions(
             "overall_score": overall_score,
             "overall_title": overall_title,
             "overall_summary": overall_summary,
+            "yesterday_unlogged": yesterday_unlogged,
+            "food_logged_count": len(food_logs),
             "food": {
                 "status": food_status,
                 "badge": food_badge,
