@@ -593,6 +593,7 @@ async function loadDashboard() {
 
     await loadFood();
     await loadRoutine();
+    loadDietLevelEvolution();
     loadWaterTracker();
     loadStepTracker();
     loadSmartExerciseRecommender();
@@ -2147,6 +2148,7 @@ async function saveMultiFood() {
         addXP(15);
         closeFoodModal();
         await loadFood();
+        loadDietLevelEvolution();
         loadRoutine();
         updateSuggestion();
 
@@ -2204,6 +2206,7 @@ async function skipMeal() {
 
         addXP(5);
         await loadFood();
+        loadDietLevelEvolution();
         updateSuggestion();
     } catch (error) {
         console.error("Could not record skipped meal:", error);
@@ -7405,63 +7408,218 @@ function switchAccountSection(sectionKey) {
     } else if (sectionKey === "profile") {
         recalcAccountVitals();
     } else if (sectionKey === "branding") {
-        restoreBrandLogo();
+        loadDietLevelEvolution();
     }
 }
 
 const BRAND_LOGO_OPTIONS = {
-    1: { src: "/static/assets/logo-option1-dumbbell.svg", name: "Dumbbell Badge" },
-    2: { src: "/static/assets/logo-option2-barbell-a.svg", name: "Barbell A" },
-    3: { src: "/static/assets/logo-option3-kettlebell.svg", name: "Kettlebell Pulse" },
-    4: { src: "/static/assets/logo-option4-nutrition-bowl.svg", name: "Nutrition Pulse" },
-    5: { src: "/static/assets/logo-option5-vital-shield.svg", name: "Vital Shield" },
-    6: { src: "/static/assets/logo-option6-aero-stride.svg", name: "Aero Stride" }
+    1: { src: "/static/assets/logo-tier1-starter.svg", name: "Starter Spark", kicker: "LEVEL 01 · STARTING" },
+    2: { src: "/static/assets/logo-tier2-stride.svg", name: "Steady Stride", kicker: "LEVEL 02 · RISING" },
+    3: { src: "/static/assets/logo-tier3-striker.svg", name: "Pulse Striker", kicker: "LEVEL 03 · STRIKER" },
+    4: { src: "/static/assets/logo-tier4-guardian.svg", name: "Volt Guardian", kicker: "LEVEL 04 · GUARDIAN" },
+    5: { src: "/static/assets/logo-tier5-champion.svg", name: "Solar Champion", kicker: "LEVEL 05 · CHAMPION" },
+    6: { src: "/static/assets/logo-tier6-apex.svg", name: "Emerging Apex", kicker: "LEVEL 06 · EMERGING APEX" }
 };
 
-function applyBrandLogoUI(optionNum, overrideSrc) {
-    const id = BRAND_LOGO_OPTIONS[optionNum] ? optionNum : 2;
-    const entry = BRAND_LOGO_OPTIONS[id];
-    const logoSrc = overrideSrc || entry.src;
-    const logoName = entry.name;
+let currentDietLevelState = {
+    level: 1,
+    active_logo_tier: 1,
+    tier_name: "Starter Spark",
+    tier_kicker: "LEVEL 01 · STARTING",
+    weekly_diet_score: 0,
+    perfect_days: 0,
+    status_message: "Log balanced, junk-free meals daily for 7 days to unlock Level 02.",
+    days: []
+};
+
+function renderDietLevelEvolution(state) {
+    if (!state || typeof state !== "object") return;
+    currentDietLevelState = state;
+
+    const unlockedLevel = Math.max(1, Math.min(6, Number(state.level || 1)));
+    const activeTier = Math.max(1, Math.min(unlockedLevel, Number(state.active_logo_tier || unlockedLevel)));
+    const levelEntry = BRAND_LOGO_OPTIONS[unlockedLevel] || BRAND_LOGO_OPTIONS[1];
+    const activeEntry = BRAND_LOGO_OPTIONS[activeTier] || BRAND_LOGO_OPTIONS[1];
+
+    // 1. Update Header Level Number & Emblem Badges
+    const levelValEl = document.getElementById("levelValue");
+    if (levelValEl) {
+        levelValEl.textContent = String(unlockedLevel).padStart(2, "0");
+    }
+
+    const hudLevelImg = document.getElementById("hudLevelLogoImg");
+    const hudLevelWrap = document.getElementById("hudLevelLogoWrap");
+    if (hudLevelImg) {
+        hudLevelImg.src = activeEntry.src;
+        hudLevelImg.alt = `Lv 0${activeTier} ${activeEntry.name}`;
+    }
+    if (hudLevelWrap) {
+        hudLevelWrap.setAttribute("data-logo-name", `Lv 0${activeTier} · ${activeEntry.name} (Unlocked Lv ${unlockedLevel})`);
+    }
 
     const authLogo = document.getElementById("authBrandLogoImg");
-    const hudLogo = document.getElementById("hudBrandLogoImg");
     const authWrap = document.getElementById("authBrandLogoWrap");
     const hudWrap = document.getElementById("hudBrandLogoWrap");
     if (authLogo) {
-        authLogo.src = logoSrc;
-        authLogo.alt = `${logoName} — AERIVA Logo`;
+        authLogo.src = activeEntry.src;
+        authLogo.alt = `${activeEntry.name} — AERIVA Logo`;
     }
-    if (hudLogo) {
-        hudLogo.src = logoSrc;
-        hudLogo.alt = `${logoName} — AERIVA AI`;
+    if (authWrap) {
+        authWrap.setAttribute("data-logo-name", `${activeEntry.name} · AERIVA Logo`);
     }
-    if (authWrap) authWrap.setAttribute("data-logo-name", `${logoName} · AERIVA Logo`);
-    if (hudWrap) hudWrap.setAttribute("data-logo-name", `${logoName} · AERIVA Logo`);
+    if (hudWrap) {
+        hudWrap.setAttribute("data-logo-name", `AERIVA Full Wordmark · Lv 0${unlockedLevel} ${levelEntry.name}`);
+    }
 
+    // 2. Update Weekly Evolution Banner in Branding Tab
+    const evoImg = document.getElementById("dietEvoCurrentImg");
+    const evoKicker = document.getElementById("dietEvoKicker");
+    const evoTitle = document.getElementById("dietEvoTitle");
+    const evoMsg = document.getElementById("dietEvoMessage");
+    const scoreEl = document.getElementById("dietWeekScoreVal");
+    const perfectEl = document.getElementById("dietPerfectDaysVal");
+
+    if (evoImg) evoImg.src = activeEntry.src;
+    if (evoKicker) evoKicker.textContent = state.tier_kicker || levelEntry.kicker;
+    if (evoTitle) evoTitle.textContent = state.tier_name || levelEntry.name;
+    if (evoMsg) evoMsg.textContent = state.status_message || "";
+    if (scoreEl) scoreEl.textContent = `${state.weekly_diet_score ?? 0}%`;
+    if (perfectEl) perfectEl.textContent = `${state.perfect_days ?? 0} / 7`;
+
+    // 3. Render 7-Day Diet Tracker Strip
+    const stripEl = document.getElementById("weeklyDietStrip");
+    if (stripEl && Array.isArray(state.days)) {
+        const statusIconMap = {
+            perfect: "✅",
+            partial: "🥗",
+            junk: "🍔",
+            missed: "⚪"
+        };
+        stripEl.innerHTML = state.days.map(day => {
+            const st = day.status || "missed";
+            const icon = statusIconMap[st] || "⚪";
+            const calTxt = day.calories > 0 ? `${day.calories} kcal` : "No logs";
+            return `
+                <div class="diet-day-pill status-${st}" title="${day.date}: ${st.toUpperCase()} (${calTxt})">
+                    <span class="diet-day-name">${day.day_short}</span>
+                    <span class="diet-day-icon">${icon}</span>
+                    <span class="diet-day-cal">${calTxt}</span>
+                </div>
+            `;
+        }).join("");
+    }
+
+    // 4. Update 6 Progressive Brand Logo Cards (Unlocked vs Locked)
     Object.keys(BRAND_LOGO_OPTIONS).map(Number).forEach(n => {
+        const unlocked = n <= unlockedLevel;
+        const isActive = n === activeTier;
         const card = document.getElementById(`brandCard-${n}`);
         const btn = document.getElementById(`brandSelectBtn-${n}`);
-        if (card) card.classList.toggle("selected", n === id);
+        const badge = document.getElementById(`brandLockBadge-${n}`);
+        const overlay = document.getElementById(`brandLockOverlay-${n}`);
+
+        if (card) {
+            card.classList.toggle("selected", isActive);
+            card.classList.toggle("locked", !unlocked);
+        }
+        if (overlay) {
+            overlay.style.display = unlocked ? "none" : "inline-block";
+        }
+        if (badge) {
+            badge.textContent = unlocked
+                ? `LEVEL 0${n} · UNLOCKED`
+                : `🔒 UNLOCKS AT LEVEL 0${n}`;
+        }
         if (btn) {
-            btn.textContent = n === id ? "✓ CURRENT ACTIVE" : "SET ACTIVE";
-            btn.classList.toggle("active-choice", n === id);
+            btn.disabled = !unlocked;
+            if (!unlocked) {
+                btn.textContent = `🔒 LOCKED (LV ${n})`;
+                btn.classList.remove("active-choice");
+            } else if (isActive) {
+                btn.textContent = "✓ EQUIPPED";
+                btn.classList.add("active-choice");
+            } else {
+                btn.textContent = "EQUIP LOGO";
+                btn.classList.remove("active-choice");
+            }
         }
     });
+
+    localStorage.setItem("aeriva_active_logo", activeEntry.src);
+    localStorage.setItem("aeriva_active_logo_id", String(activeTier));
+    localStorage.setItem("aeriva_diet_level", String(unlockedLevel));
 }
 
-function switchBrandLogo(optionNum) {
-    const entry = BRAND_LOGO_OPTIONS[optionNum] || BRAND_LOGO_OPTIONS[2];
-    const id = BRAND_LOGO_OPTIONS[optionNum] ? optionNum : 2;
-    localStorage.setItem("aeriva_active_logo", entry.src);
-    localStorage.setItem("aeriva_active_logo_id", id);
-    applyBrandLogoUI(id, entry.src);
+async function loadDietLevelEvolution() {
+    authToken = authToken || localStorage.getItem("aeriva_token");
+    if (!authToken || authToken.startsWith("device_local_")) {
+        const localLvl = parseInt(localStorage.getItem("aeriva_diet_level") || "1", 10);
+        const localTier = parseInt(localStorage.getItem("aeriva_active_logo_id") || "1", 10);
+        renderDietLevelEvolution({
+            ...currentDietLevelState,
+            level: Math.max(1, Math.min(6, localLvl)),
+            active_logo_tier: Math.max(1, Math.min(localLvl, localTier))
+        });
+        return;
+    }
+
+    try {
+        let res = await fetch(`${API}/user/diet-level`, {
+            headers: { "Authorization": `Bearer ${authToken}` }
+        });
+        if (res.status === 401 && localStorage.getItem("aeriva_is_device_account") === "true") {
+            const refreshed = await ensureValidAuthToken(true);
+            if (refreshed && !refreshed.startsWith("device_local_")) {
+                res = await fetch(`${API}/user/diet-level`, {
+                    headers: { "Authorization": `Bearer ${refreshed}` }
+                });
+            }
+        }
+        if (res.ok) {
+            const data = await res.json();
+            renderDietLevelEvolution(data);
+        }
+    } catch (err) {
+        console.warn("Could not fetch weekly diet level status:", err);
+    }
+}
+
+async function switchBrandLogo(optionNum) {
+    const tier = Math.max(1, Math.min(6, Number(optionNum) || 1));
+    const unlockedLevel = Math.max(1, Number(currentDietLevelState.level || 1));
+    if (tier > unlockedLevel) {
+        alert(`Level 0${tier} logo is locked! Follow a balanced, junk-free diet for a week to reach Level 0${tier}.`);
+        return;
+    }
+
+    renderDietLevelEvolution({
+        ...currentDietLevelState,
+        active_logo_tier: tier
+    });
+
+    authToken = authToken || localStorage.getItem("aeriva_token");
+    if (authToken && !authToken.startsWith("device_local_")) {
+        try {
+            const res = await fetch(`${API}/user/brand-logo`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${authToken}`
+                },
+                body: JSON.stringify({ tier })
+            });
+            if (res.ok) {
+                const updated = await res.json();
+                renderDietLevelEvolution(updated);
+            }
+        } catch (err) {
+            console.warn("Could not save equipped logo tier:", err);
+        }
+    }
 }
 
 function restoreBrandLogo() {
-    const saved = localStorage.getItem("aeriva_active_logo") || BRAND_LOGO_OPTIONS[2].src;
-    const savedId = parseInt(localStorage.getItem("aeriva_active_logo_id") || "2", 10);
-    applyBrandLogoUI(savedId, saved);
+    loadDietLevelEvolution();
 }
 
 async function loadAccountDetailsDashboard() {

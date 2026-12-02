@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Level 3: Pulse Striker (Armored Core + Vital Heartbeat) -->
+  <rect x="6" y="6" width="148" height="148" rx="32" fill="#0B0B0F" stroke="#FF4D2E" stroke-width="3.5" />
+  <!-- Electric Concentric Target Ring -->
+  <circle cx="80" cy="80" r="56" fill="#14182B" stroke="#2B3BFF" stroke-width="5" />
+  <circle cx="80" cy="80" r="42" fill="#FF4D2E" stroke="#F4F2EC" stroke-width="3" />
+  <!-- Barbell & Vital Pulse -->
+  <path d="M 38 80 L 58 80 L 67 60 L 79 102 L 90 70 L 98 80 L 122 80" fill="none" stroke="#C6FF00" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Strike Diamonds -->
+  <polygon points="80,16 86,25 80,34 74,25" fill="#C6FF00" />
+  <polygon points="80,126 86,135 80,144 74,135" fill="#C6FF00" />
+</svg>

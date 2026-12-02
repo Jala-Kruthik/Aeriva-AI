@@ -75,6 +75,28 @@ class User(Base):
         nullable=False
     )
 
+    diet_level = Column(
+        Integer,
+        default=1,
+        nullable=False
+    )
+
+    active_logo_tier = Column(
+        Integer,
+        default=1,
+        nullable=False
+    )
+
+    last_level_eval_date = Column(
+        Date,
+        nullable=True
+    )
+
+    last_level_direction = Column(
+        String,
+        nullable=True
+    )
+
     schedules = relationship(
         "DailySchedule",
         back_populates="user",
@@ -205,6 +227,12 @@ class FoodLog(Base):
         Float,
         nullable=False,
         default=0
+    )
+
+    is_junk = Column(
+        Boolean,
+        nullable=False,
+        default=False
     )
 
     image_url = Column(

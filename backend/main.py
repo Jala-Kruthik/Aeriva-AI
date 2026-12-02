@@ -183,18 +183,33 @@ def save_user_to_backup(user: User):
         print("Save user backup error:", e)
 
 def ensure_db_migrations():
-    """Ensures food_logs has the image_url column in SQLite."""
+    """Ensures SQLite tables include optional evolution/nutrition columns."""
     try:
         import sqlite3
         db_path = BASE_DIR / "database" / "aeriva.db"
         if db_path.exists():
             conn = sqlite3.connect(str(db_path))
             cursor = conn.cursor()
+
             cursor.execute("PRAGMA table_info(food_logs)")
-            cols = [r[1] for r in cursor.fetchall()]
-            if "image_url" not in cols:
+            food_cols = [r[1] for r in cursor.fetchall()]
+            if "image_url" not in food_cols:
                 cursor.execute("ALTER TABLE food_logs ADD COLUMN image_url VARCHAR")
-                conn.commit()
+            if "is_junk" not in food_cols:
+                cursor.execute("ALTER TABLE food_logs ADD COLUMN is_junk BOOLEAN NOT NULL DEFAULT 0")
+
+            cursor.execute("PRAGMA table_info(users)")
+            user_cols = [r[1] for r in cursor.fetchall()]
+            if "diet_level" not in user_cols:
+                cursor.execute("ALTER TABLE users ADD COLUMN diet_level INTEGER NOT NULL DEFAULT 1")
+            if "active_logo_tier" not in user_cols:
+                cursor.execute("ALTER TABLE users ADD COLUMN active_logo_tier INTEGER NOT NULL DEFAULT 1")
+            if "last_level_eval_date" not in user_cols:
+                cursor.execute("ALTER TABLE users ADD COLUMN last_level_eval_date DATE")
+            if "last_level_direction" not in user_cols:
+                cursor.execute("ALTER TABLE users ADD COLUMN last_level_direction VARCHAR")
+
+            conn.commit()
             conn.close()
     except Exception as e:
         print("Database migration check note:", e)
@@ -967,6 +982,7 @@ def log_food(
 
     # Ensure calories is a numeric float for database storage
     calculated_calories = float(calorie_data.get("calories", 0.0))
+    is_junk_flag = bool(calorie_data.get("is_junk", False))
 
     db = SessionLocal()
 
@@ -978,6 +994,7 @@ def log_food(
             food_name=food.food_name,
             quantity=str(food.quantity),
             calories=calculated_calories,
+            is_junk=is_junk_flag,
             image_url=food.image_url
         )
 
@@ -1139,11 +1156,15 @@ def log_food_batch(
             qty = float(item.get("quantity", 1.0))
             item_image_url = item.get("image_url") or batch_image_url
             provided_cals = item.get("calories")
+            item_is_junk = bool(item.get("is_junk", False))
             if provided_cals is not None and float(provided_cals) > 0:
                 cals = float(provided_cals)
+                if not item_is_junk:
+                    item_is_junk = _is_junk_food_name(name)
             else:
                 cal_data = estimate_calories(name, qty)
                 cals = float(cal_data.get("calories", 0.0))
+                item_is_junk = bool(cal_data.get("is_junk", False)) or _is_junk_food_name(name)
 
             food_log = FoodLog(
                 user_id=user.id,
@@ -1152,6 +1173,7 @@ def log_food_batch(
                 food_name=name,
                 quantity=str(qty),
                 calories=cals,
+                is_junk=item_is_junk,
                 image_url=item_image_url
             )
             db.add(food_log)
@@ -2722,6 +2744,307 @@ def chat_with_aeriva(
     # Seamless, instant smart response fallback
     smart_reply = get_aeriva_smart_response(req.message, user_name=user_name, is_auth_screen=req.is_auth_screen)
     return {"reply": smart_reply}
+
+
+# =========================================
+# WEEKLY DIET LEVEL EVOLUTION & BRAND TIERS
+# =========================================
+
+JUNK_FOOD_KEYWORDS = (
+    "burger", "pizza", "fries", "french fries", "chips", "lays", "doritos",
+    "kurkure", "soda", "cola", "coke", "pepsi", "sprite", "donut", "doughnut",
+    "pastry", "cake", "ice cream", "candy", "chocolate bar", "deep fried",
+    "samosa", "pakora", "jalebi", "momos", "noodles", "maggi", "shawarma",
+    "hot dog", "fried chicken", "nuggets", "milkshake"
+)
+
+LEVEL_TIERS = [
+    {
+        "level": 1,
+        "name": "Starter Spark",
+        "kicker": "LEVEL 01 · STARTING",
+        "unlock_rule": "Starting Emblem (Day 1)",
+        "svg": "/static/assets/logo-tier1-starter.svg",
+        "desc": "Minimalist paper-and-ink chevron mark unlocked from Starting Level 1."
+    },
+    {
+        "level": 2,
+        "name": "Steady Stride",
+        "kicker": "LEVEL 02 · RISING",
+        "unlock_rule": "1 Perfect Diet Week",
+        "svg": "/static/assets/logo-tier2-stride.svg",
+        "desc": "Dual-tone obsidian & volt crest with flare kinetic stride wings."
+    },
+    {
+        "level": 3,
+        "name": "Pulse Striker",
+        "kicker": "LEVEL 03 · STRIKER",
+        "unlock_rule": "2 Perfect Diet Weeks",
+        "svg": "/static/assets/logo-tier3-striker.svg",
+        "desc": "Electric-blue ringed target with crimson striker core and volt vital pulse."
+    },
+    {
+        "level": 4,
+        "name": "Volt Guardian",
+        "kicker": "LEVEL 04 · GUARDIAN",
+        "unlock_rule": "3 Perfect Diet Weeks",
+        "svg": "/static/assets/logo-tier4-guardian.svg",
+        "desc": "Armored tactical royal-blue shield with shoulder plates and lightning bolt."
+    },
+    {
+        "level": 5,
+        "name": "Solar Champion",
+        "kicker": "LEVEL 05 · CHAMPION",
+        "unlock_rule": "4 Perfect Diet Weeks",
+        "svg": "/static/assets/logo-tier5-champion.svg",
+        "desc": "Gold-rimmed octagram championship medallion crowned with twin flare stars."
+    },
+    {
+        "level": 6,
+        "name": "Emerging Apex",
+        "kicker": "LEVEL 06 · EMERGING APEX",
+        "unlock_rule": "5 Perfect Diet Weeks",
+        "svg": "/static/assets/logo-tier6-apex.svg",
+        "desc": "Sovereign solar-halo apex emblem with mint orbital trim and winged crest."
+    }
+]
+
+
+def _is_junk_food_name(food_name: str) -> bool:
+    lower = (food_name or "").strip().lower()
+    return any(kw in lower for kw in JUNK_FOOD_KEYWORDS)
+
+
+def _get_goal_calorie_band(health_goal: str | None) -> tuple[int, int]:
+    goal = (health_goal or "").lower()
+    if any(k in goal for k in ("loss", "cut", "lean", "fat")):
+        return (1100, 2150)
+    if any(k in goal for k in ("gain", "muscle", "bulk", "strength")):
+        return (1600, 3100)
+    return (1300, 2500)
+
+
+def evaluate_weekly_diet_level(user_id: int, db) -> dict:
+    """
+    Evaluates the user's rolling 7-day diet logs to manage Level 1-6 evolution.
+    - Following a perfect diet for 7 days upgrades level (+1, up to 6) and auto-equips the new logo.
+    - Not following a perfect diet across a 7-day cycle symmetrically decreases level (-1, min 1)
+      and locks/steps down any equipped logo above the new level.
+    """
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    today = date.today()
+    week_start = today - timedelta(days=6)
+    min_cal, max_cal = _get_goal_calorie_band(db_user.health_goal)
+
+    # Initialize level fields safely if migrating an older account
+    current_level = max(1, min(6, int(db_user.diet_level or 1)))
+    equipped_tier = max(1, min(current_level, int(db_user.active_logo_tier or current_level)))
+    direction = db_user.last_level_direction or "steady"
+
+    if db_user.last_level_eval_date is None:
+        earliest_log = (
+            db.query(FoodLog)
+            .filter(FoodLog.user_id == user_id)
+            .order_by(FoodLog.log_date.asc())
+            .first()
+        )
+        if earliest_log and earliest_log.log_date:
+            db_user.last_level_eval_date = max(earliest_log.log_date, today - timedelta(days=30))
+        else:
+            db_user.last_level_eval_date = today
+        db.commit()
+
+    logs = (
+        db.query(FoodLog)
+        .filter(
+            FoodLog.user_id == user_id,
+            FoodLog.log_date >= week_start,
+            FoodLog.log_date <= today
+        )
+        .all()
+    )
+
+    logs_by_day = {}
+    for item in logs:
+        logs_by_day.setdefault(item.log_date, []).append(item)
+
+    days_breakdown = []
+    perfect_days = 0
+    partial_days = 0
+    junk_days = 0
+    missed_days = 0
+    total_points = 0
+
+    for offset in range(6, -1, -1):
+        d = today - timedelta(days=offset)
+        day_logs = logs_by_day.get(d, [])
+        day_cals = round(sum(float(f.calories or 0.0) for f in day_logs))
+        day_has_junk = any(
+            bool(getattr(f, "is_junk", False)) or _is_junk_food_name(f.food_name)
+            for f in day_logs
+        )
+
+        if len(day_logs) == 0:
+            status = "missed"
+            pts = 0
+            missed_days += 1
+        elif day_has_junk or day_cals > (max_cal + 500):
+            status = "junk"
+            pts = 15
+            junk_days += 1
+        elif min_cal <= day_cals <= max_cal:
+            status = "perfect"
+            pts = 100
+            perfect_days += 1
+        else:
+            status = "partial"
+            pts = 60
+            partial_days += 1
+
+        total_points += pts
+        days_breakdown.append({
+            "date": str(d),
+            "day_short": "Today" if d == today else d.strftime("%a"),
+            "status": status,
+            "calories": day_cals,
+            "meals_count": len(day_logs),
+            "has_junk": day_has_junk
+        })
+
+    weekly_score = round(total_points / 7)
+    is_perfect_week = (perfect_days >= 6 and junk_days == 0) or (
+        weekly_score >= 88 and junk_days == 0 and missed_days == 0 and perfect_days >= 5
+    )
+
+    # Check if a full 7-day cycle has elapsed since last level transition/start
+    eval_start = db_user.last_level_eval_date or today
+    cycle_days = max(1, (today - eval_start).days + 1)
+
+    if cycle_days >= 7:
+        if is_perfect_week:
+            if current_level < 6:
+                current_level += 1
+                equipped_tier = current_level  # Automatically award & equip the upgraded logo
+                direction = "up"
+            else:
+                direction = "steady"
+        else:
+            if current_level > 1:
+                current_level -= 1
+                equipped_tier = min(equipped_tier, current_level)
+                direction = "down"
+            else:
+                direction = "steady"
+
+        db_user.diet_level = current_level
+        db_user.active_logo_tier = equipped_tier
+        db_user.last_level_eval_date = today
+        db_user.last_level_direction = direction
+        db.commit()
+        db.refresh(db_user)
+        cycle_days = 1
+    else:
+        # Always enforce invariants on stored fields
+        changed = False
+        if db_user.diet_level != current_level:
+            db_user.diet_level = current_level
+            changed = True
+        if db_user.active_logo_tier != equipped_tier:
+            db_user.active_logo_tier = equipped_tier
+            changed = True
+        if changed:
+            db.commit()
+
+    current_tier_info = LEVEL_TIERS[current_level - 1]
+    equipped_tier_info = LEVEL_TIERS[equipped_tier - 1]
+    days_remaining = max(0, 7 - min(7, cycle_days))
+
+    if is_perfect_week:
+        status_message = (
+            f"Perfect diet week! You hit {perfect_days}/7 balanced junk-free days."
+            + (f" Next evaluation in {days_remaining} day(s)." if days_remaining else "")
+        )
+    elif junk_days > 0 or missed_days >= 2:
+        status_message = (
+            f"Diet off-track ({junk_days} junk day(s), {missed_days} missed). "
+            f"Stay clean for 7 days to level up — failing the week drops your level by 1."
+        )
+    else:
+        status_message = (
+            f"{perfect_days}/7 perfect diet days this week ({weekly_score}%). "
+            f"Target {min_cal}-{max_cal} kcal/day with zero junk for 1 full week to upgrade."
+        )
+
+    tiers_payload = []
+    for t in LEVEL_TIERS:
+        tiers_payload.append({
+            **t,
+            "unlocked": t["level"] <= current_level,
+            "active": t["level"] == equipped_tier
+        })
+
+    return {
+        "level": current_level,
+        "max_level": 6,
+        "tier_name": current_tier_info["name"],
+        "tier_kicker": current_tier_info["kicker"],
+        "level_logo_svg": current_tier_info["svg"],
+        "active_logo_tier": equipped_tier,
+        "active_logo_name": equipped_tier_info["name"],
+        "active_logo_svg": equipped_tier_info["svg"],
+        "weekly_diet_score": weekly_score,
+        "perfect_days": perfect_days,
+        "partial_days": partial_days,
+        "junk_days": junk_days,
+        "missed_days": missed_days,
+        "is_perfect_week": is_perfect_week,
+        "cycle_days": min(7, cycle_days),
+        "days_remaining_for_eval": days_remaining,
+        "calorie_band": {"min": min_cal, "max": max_cal},
+        "last_direction": direction,
+        "status_message": status_message,
+        "days": days_breakdown,
+        "tiers": tiers_payload
+    }
+
+
+@app.get("/user/diet-level")
+def get_user_diet_level(authorization: str | None = Header(default=None)):
+    """Returns live weekly diet evaluation, current level (1-6), and unlocked logo tiers."""
+    user = get_current_user(authorization)
+    db = SessionLocal()
+    try:
+        return evaluate_weekly_diet_level(user.id, db)
+    finally:
+        db.close()
+
+
+@app.post("/user/brand-logo")
+def set_user_brand_logo(payload: dict, authorization: str | None = Header(default=None)):
+    """Equips a level-unlocked brand logo tier (cannot equip tiers above current diet_level)."""
+    user = get_current_user(authorization)
+    requested_tier = int(payload.get("tier", 1))
+    if requested_tier < 1 or requested_tier > 6:
+        raise HTTPException(status_code=400, detail="Logo tier must be between 1 and 6")
+
+    db = SessionLocal()
+    try:
+        status = evaluate_weekly_diet_level(user.id, db)
+        unlocked_level = status["level"]
+        if requested_tier > unlocked_level:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Tier {requested_tier} is locked. Reach Level {requested_tier} by following a perfect weekly diet."
+            )
+        db_user = db.query(User).filter(User.id == user.id).first()
+        db_user.active_logo_tier = requested_tier
+        db.commit()
+        return evaluate_weekly_diet_level(user.id, db)
+    finally:
+        db.close()
 
 
 # =========================================

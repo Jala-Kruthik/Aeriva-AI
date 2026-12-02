@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Level 4: Volt Guardian (Faceted Tactical Shield & Lightning Emblem) -->
+  <rect x="6" y="6" width="148" height="148" rx="32" fill="#2B3BFF" stroke="#0B0B0F" stroke-width="4" />
+  <!-- Twin Armored Shoulder Bars -->
+  <rect x="16" y="54" width="14" height="52" rx="4" fill="#FF4D2E" stroke="#0B0B0F" stroke-width="2.5" />
+  <rect x="130" y="54" width="14" height="52" rx="4" fill="#FF4D2E" stroke="#0B0B0F" stroke-width="2.5" />
+  <!-- Layered Paper & Obsidian Shield -->
+  <path d="M 80 20 L 124 38 L 124 78 C 124 110, 102 128, 80 140 C 58 128, 36 110, 36 78 L 36 38 Z" fill="#F4F2EC" stroke="#0B0B0F" stroke-width="5" stroke-linejoin="round" />
+  <path d="M 80 31 L 113 45 L 113 77 C 113 102, 96 116, 80 127 C 64 116, 47 102, 47 77 L 47 45 Z" fill="#0B0B0F" />
+  <!-- High-Voltage Lightning Bolt -->
+  <polygon points="87,44 60,84 78,84 70,117 104,74 83,74" fill="#C6FF00" stroke="#F4F2EC" stroke-width="2" stroke-linejoin="round" />
+  <circle cx="80" cy="28" r="5" fill="#FF4D2E" />
+</svg>

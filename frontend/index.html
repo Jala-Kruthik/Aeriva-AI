@@ -16,7 +16,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=30.0">
+    <link rel="stylesheet" href="/static/style.css?v=32.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=19.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -85,10 +85,10 @@
                 <!-- 3D Perspective Stadium Grid Floor -->
                 <div class="hero-3d-floor" aria-hidden="true"></div>
 
-                <!-- TOP BRAND LOCKUP: OPTION 2 BARBELL A + WORDMARK + STICKER + TAGLINE -->
+                <!-- TOP BRAND LOCKUP: PROGRESSIVE LEVEL BADGE + WORDMARK + STICKER + TAGLINE -->
                 <div class="brand-lockup-volt">
-                    <div class="brand-logo-tooltip-wrap" id="authBrandLogoWrap" data-logo-name="Barbell A · AERIVA Logo" tabindex="0">
-                        <img src="/static/assets/logo-option2-barbell-a.svg" alt="Barbell A — AERIVA Logo"
+                    <div class="brand-logo-tooltip-wrap" id="authBrandLogoWrap" data-logo-name="Starter Spark · AERIVA Logo" tabindex="0">
+                        <img src="/static/assets/logo-tier1-starter.svg" alt="Starter Spark — AERIVA Logo"
                             class="volt-badge-logo" id="authBrandLogoImg" />
                     </div>
                     <div class="brand-title-wrap">
@@ -582,9 +582,10 @@
             <!-- HEADER -->
             <header class="hud-header">
                 <div class="brand-mini">
-                    <div class="brand-logo-tooltip-wrap" id="hudBrandLogoWrap" data-logo-name="Barbell A · AERIVA Logo" tabindex="0">
-                        <img src="/static/assets/logo-option2-barbell-a.svg" alt="Barbell A — AERIVA AI"
-                            class="hud-brand-icon" id="hudBrandLogoImg" />
+                    <div class="brand-logo-tooltip-wrap" id="hudBrandLogoWrap"
+                        data-logo-name="AERIVA Full Wordmark · Lv 01 Starter Spark" tabindex="0">
+                        <img src="/static/assets/aeriva-full-logo.svg" alt="AERIVA AI — TRAIN SMART. EAT SMART. WIN."
+                            class="hud-brand-wordmark" id="hudFullWordmarkImg" />
                     </div>
                     <div>
                         <p class="eyebrow">
@@ -605,6 +606,11 @@
 
                 <div class="hud-meta">
                     <div class="level-box">
+                        <div class="brand-logo-tooltip-wrap" id="hudLevelLogoWrap"
+                            data-logo-name="Lv 01 · Starter Spark" tabindex="0">
+                            <img src="/static/assets/logo-tier1-starter.svg" alt="Lv 01 Starter Spark"
+                                class="hud-level-badge-img" id="hudLevelLogoImg" />
+                        </div>
                         <div class="level-line">
                             <span>
                                 LEVEL
@@ -1869,152 +1875,179 @@
                                 aria-labelledby="accNavBtn-branding">
                                 <section class="glass-panel account-panel">
                                     <div class="account-panel-header">
-                                        <span class="icon-chip volt">🎨</span>
+                                        <span class="icon-chip volt">🏆</span>
                                         <div>
-                                            <p class="section-kicker">04 / BRAND SYSTEM &amp; LOGOMARKS</p>
-                                            <h3>Official AERIVA AI Branding</h3>
+                                            <p class="section-kicker">04 / LEVEL EVOLUTION &amp; LOGOMARKS</p>
+                                            <h3>Progressive Diet Level Logos (Lv 1 → Lv 6)</h3>
                                         </div>
                                     </div>
                                     <p class="account-panel-sub">
-                                        Stadium Broadcast visual identity system. Select your preferred active brand
-                                        mark to customize the app interface, or download clean high-resolution vector
-                                        SVGs.
+                                        Your brand emblem evolves from <strong>Starting Level 01</strong> to
+                                        <strong>Emerging Apex Level 06</strong>. Follow a balanced, junk-free diet for a
+                                        full week to Level Up and unlock sharper logos — going off-diet for a week drops
+                                        your level by 1 and re-locks higher-tier emblems.
                                     </p>
 
-                                    <!-- 3 LOGO OPTIONS GRID -->
-                                    <div class="brand-showcase-grid">
-
-                                        <!-- OPTION 1: DUMBBELL BADGE -->
-                                        <div class="brand-logo-card" id="brandCard-1">
-                                            <div class="brand-preview-wrap">
-                                                <img src="/static/assets/logo-option1-dumbbell.svg"
-                                                    alt="Option 1: Dumbbell Badge" class="brand-preview-svg" />
+                                    <!-- WEEKLY PERFECT DIET LEVEL TRACKER BANNER -->
+                                    <div class="diet-evolution-banner" id="dietLevelEvolutionBanner">
+                                        <div class="diet-evo-top">
+                                            <div class="diet-evo-active">
+                                                <img src="/static/assets/logo-tier1-starter.svg" alt="Current Tier Emblem"
+                                                    class="diet-evo-emblem" id="dietEvoCurrentImg" />
+                                                <div>
+                                                    <span class="diet-evo-kicker" id="dietEvoKicker">LEVEL 01 · STARTING</span>
+                                                    <h4 class="diet-evo-title" id="dietEvoTitle">Starter Spark</h4>
+                                                    <p class="diet-evo-rule" id="dietEvoMessage">
+                                                        Log balanced, junk-free meals daily for 7 days to unlock Level 02.
+                                                    </p>
+                                                </div>
                                             </div>
-                                            <h4 class="brand-badge-title">Dumbbell Badge</h4>
-                                            <span class="brand-badge-kicker">OPTION 1</span>
-                                            <p class="brand-badge-specs">
-                                                Rounded square in volt #C6FF00 with 2.5px ink border. Dumbbell rotated
-                                                -35° with ink bar (10px), ink outer plates (16x68, r=4), and flare
-                                                #FF4D2E inner plates.
-                                            </p>
-                                            <div class="brand-card-actions">
-                                                <button type="button" class="brand-action-btn primary"
-                                                    id="brandSelectBtn-1" onclick="switchBrandLogo(1)">SET
-                                                    ACTIVE</button>
-                                                <a href="/static/assets/logo-option1-dumbbell.svg"
-                                                    download="aeriva-logo-dumbbell.svg"
-                                                    class="brand-action-btn secondary">SVG ⤓</a>
+                                            <div class="diet-evo-stats">
+                                                <div class="diet-stat-pill">
+                                                    <span class="diet-stat-lbl">WEEKLY SCORE</span>
+                                                    <strong id="dietWeekScoreVal">0%</strong>
+                                                </div>
+                                                <div class="diet-stat-pill">
+                                                    <span class="diet-stat-lbl">PERFECT DAYS</span>
+                                                    <strong id="dietPerfectDaysVal">0 / 7</strong>
+                                                </div>
                                             </div>
                                         </div>
+                                        <div class="diet-week-strip" id="weeklyDietStrip" aria-label="7-Day Diet Status">
+                                            <!-- Populated dynamically by app.js -->
+                                        </div>
+                                    </div>
 
-                                        <!-- OPTION 2: BARBELL A (RECOMMENDED) -->
-                                        <div class="brand-logo-card selected" id="brandCard-2">
+                                    <!-- 6 PROGRESSIVE LEVEL LOGOS GRID (STARTING -> EMERGING) -->
+                                    <div class="brand-showcase-grid" id="brandEvolutionGrid">
+
+                                        <!-- LEVEL 1: STARTER SPARK -->
+                                        <div class="brand-logo-card selected" id="brandCard-1">
                                             <div class="brand-preview-wrap">
-                                                <img src="/static/assets/logo-option2-barbell-a.svg"
-                                                    alt="Option 2: Barbell A" class="brand-preview-svg" />
+                                                <img src="/static/assets/logo-tier1-starter.svg"
+                                                    alt="Level 1: Starter Spark" class="brand-preview-svg" />
                                             </div>
-                                            <h4 class="brand-badge-title">Barbell A</h4>
-                                            <span class="brand-badge-kicker">OPTION 2 · RECOMMENDED</span>
+                                            <h4 class="brand-badge-title">Starter Spark</h4>
+                                            <span class="brand-badge-kicker" id="brandLockBadge-1">LEVEL 01 · UNLOCKED</span>
                                             <p class="brand-badge-specs">
-                                                Ink rounded square with bold volt "A" chevron (14px). Crossbar is a
-                                                paper barbell bar (8px) extending past legs, with tall flare plates
-                                                (11x48) and short volt plates (9x28).
+                                                Minimalist paper-and-ink chevron mark unlocked from Day 1 (Starting
+                                                Level).
                                             </p>
                                             <div class="brand-card-actions">
                                                 <button type="button" class="brand-action-btn primary active-choice"
-                                                    id="brandSelectBtn-2" onclick="switchBrandLogo(2)">✓ CURRENT
-                                                    ACTIVE</button>
-                                                <a href="/static/assets/logo-option2-barbell-a.svg"
-                                                    download="aeriva-logo-barbell-a.svg"
+                                                    id="brandSelectBtn-1" onclick="switchBrandLogo(1)">✓ EQUIPPED</button>
+                                                <a href="/static/assets/logo-tier1-starter.svg"
+                                                    download="aeriva-lv1-starter-spark.svg"
                                                     class="brand-action-btn secondary">SVG ⤓</a>
                                             </div>
                                         </div>
 
-                                        <!-- OPTION 3: KETTLEBELL PULSE -->
-                                        <div class="brand-logo-card" id="brandCard-3">
+                                        <!-- LEVEL 2: STEADY STRIDE -->
+                                        <div class="brand-logo-card locked" id="brandCard-2">
                                             <div class="brand-preview-wrap">
-                                                <img src="/static/assets/logo-option3-kettlebell.svg"
-                                                    alt="Option 3: Kettlebell Pulse" class="brand-preview-svg" />
+                                                <img src="/static/assets/logo-tier2-stride.svg"
+                                                    alt="Level 2: Steady Stride" class="brand-preview-svg" />
+                                                <span class="brand-lock-overlay" id="brandLockOverlay-2">🔒 LVL 02</span>
                                             </div>
-                                            <h4 class="brand-badge-title">Kettlebell Pulse</h4>
-                                            <span class="brand-badge-kicker">OPTION 3</span>
+                                            <h4 class="brand-badge-title">Steady Stride</h4>
+                                            <span class="brand-badge-kicker" id="brandLockBadge-2">UNLOCKS AT LEVEL 02</span>
                                             <p class="brand-badge-specs">
-                                                Paper rounded square with 2.5px ink border. Ink kettlebell handle (10px,
-                                                round caps) over flare circle body (r=44, 4px border) with heartbeat
-                                                pulse line (5px).
+                                                Dual-tone obsidian &amp; volt crest with flare kinetic stride wings.
+                                                Requires 1 perfect diet week.
                                             </p>
                                             <div class="brand-card-actions">
                                                 <button type="button" class="brand-action-btn primary"
-                                                    id="brandSelectBtn-3" onclick="switchBrandLogo(3)">SET
-                                                    ACTIVE</button>
-                                                <a href="/static/assets/logo-option3-kettlebell.svg"
-                                                    download="aeriva-logo-kettlebell.svg"
+                                                    id="brandSelectBtn-2" onclick="switchBrandLogo(2)" disabled>🔒 LOCKED</button>
+                                                <a href="/static/assets/logo-tier2-stride.svg"
+                                                    download="aeriva-lv2-steady-stride.svg"
                                                     class="brand-action-btn secondary">SVG ⤓</a>
                                             </div>
                                         </div>
 
-                                        <!-- OPTION 4: NUTRITION PULSE -->
-                                        <div class="brand-logo-card" id="brandCard-4">
+                                        <!-- LEVEL 3: PULSE STRIKER -->
+                                        <div class="brand-logo-card locked" id="brandCard-3">
                                             <div class="brand-preview-wrap">
-                                                <img src="/static/assets/logo-option4-nutrition-bowl.svg"
-                                                    alt="Option 4: Nutrition Pulse" class="brand-preview-svg" />
+                                                <img src="/static/assets/logo-tier3-striker.svg"
+                                                    alt="Level 3: Pulse Striker" class="brand-preview-svg" />
+                                                <span class="brand-lock-overlay" id="brandLockOverlay-3">🔒 LVL 03</span>
                                             </div>
-                                            <h4 class="brand-badge-title">Nutrition Pulse</h4>
-                                            <span class="brand-badge-kicker">OPTION 4 · FOOD &amp; MACROS</span>
+                                            <h4 class="brand-badge-title">Pulse Striker</h4>
+                                            <span class="brand-badge-kicker" id="brandLockBadge-3">UNLOCKS AT LEVEL 03</span>
                                             <p class="brand-badge-specs">
-                                                Ink rounded square with volt border. Fresh volt/flare sprout leaves
-                                                above a paper meal bowl marked with a bold athletic pulse line.
+                                                Electric-blue ringed target with crimson striker core and volt vital
+                                                pulse. Requires 2 perfect diet weeks.
                                             </p>
                                             <div class="brand-card-actions">
                                                 <button type="button" class="brand-action-btn primary"
-                                                    id="brandSelectBtn-4" onclick="switchBrandLogo(4)">SET
-                                                    ACTIVE</button>
-                                                <a href="/static/assets/logo-option4-nutrition-bowl.svg"
-                                                    download="aeriva-logo-nutrition-pulse.svg"
+                                                    id="brandSelectBtn-3" onclick="switchBrandLogo(3)" disabled>🔒 LOCKED</button>
+                                                <a href="/static/assets/logo-tier3-striker.svg"
+                                                    download="aeriva-lv3-pulse-striker.svg"
                                                     class="brand-action-btn secondary">SVG ⤓</a>
                                             </div>
                                         </div>
 
-                                        <!-- OPTION 5: VITAL SHIELD -->
-                                        <div class="brand-logo-card" id="brandCard-5">
+                                        <!-- LEVEL 4: VOLT GUARDIAN -->
+                                        <div class="brand-logo-card locked" id="brandCard-4">
                                             <div class="brand-preview-wrap">
-                                                <img src="/static/assets/logo-option5-vital-shield.svg"
-                                                    alt="Option 5: Vital Shield" class="brand-preview-svg" />
+                                                <img src="/static/assets/logo-tier4-guardian.svg"
+                                                    alt="Level 4: Volt Guardian" class="brand-preview-svg" />
+                                                <span class="brand-lock-overlay" id="brandLockOverlay-4">🔒 LVL 04</span>
                                             </div>
-                                            <h4 class="brand-badge-title">Vital Shield</h4>
-                                            <span class="brand-badge-kicker">OPTION 5 · SAFETY SHIELD</span>
+                                            <h4 class="brand-badge-title">Volt Guardian</h4>
+                                            <span class="brand-badge-kicker" id="brandLockBadge-4">UNLOCKS AT LEVEL 04</span>
                                             <p class="brand-badge-specs">
-                                                Royal blue rounded square with ink outline. Paper protection shield
-                                                housing a volt lightning energy bolt and flare safety beacon.
+                                                Armored tactical royal-blue shield with shoulder plates &amp; lightning
+                                                bolt. Requires 3 perfect diet weeks.
                                             </p>
                                             <div class="brand-card-actions">
                                                 <button type="button" class="brand-action-btn primary"
-                                                    id="brandSelectBtn-5" onclick="switchBrandLogo(5)">SET
-                                                    ACTIVE</button>
-                                                <a href="/static/assets/logo-option5-vital-shield.svg"
-                                                    download="aeriva-logo-vital-shield.svg"
+                                                    id="brandSelectBtn-4" onclick="switchBrandLogo(4)" disabled>🔒 LOCKED</button>
+                                                <a href="/static/assets/logo-tier4-guardian.svg"
+                                                    download="aeriva-lv4-volt-guardian.svg"
                                                     class="brand-action-btn secondary">SVG ⤓</a>
                                             </div>
                                         </div>
 
-                                        <!-- OPTION 6: AERO STRIDE -->
-                                        <div class="brand-logo-card" id="brandCard-6">
+                                        <!-- LEVEL 5: SOLAR CHAMPION -->
+                                        <div class="brand-logo-card locked" id="brandCard-5">
                                             <div class="brand-preview-wrap">
-                                                <img src="/static/assets/logo-option6-aero-stride.svg"
-                                                    alt="Option 6: Aero Stride" class="brand-preview-svg" />
+                                                <img src="/static/assets/logo-tier5-champion.svg"
+                                                    alt="Level 5: Solar Champion" class="brand-preview-svg" />
+                                                <span class="brand-lock-overlay" id="brandLockOverlay-5">🔒 LVL 05</span>
                                             </div>
-                                            <h4 class="brand-badge-title">Aero Stride</h4>
-                                            <span class="brand-badge-kicker">OPTION 6 · STEPS &amp; STREAK</span>
+                                            <h4 class="brand-badge-title">Solar Champion</h4>
+                                            <span class="brand-badge-kicker" id="brandLockBadge-5">UNLOCKS AT LEVEL 05</span>
                                             <p class="brand-badge-specs">
-                                                Paper rounded square with ascending ink, flare, and volt kinetic stride
-                                                bars over a bold track bar representing daily XP progression.
+                                                Gold-rimmed octagram championship medallion crowned with twin flare
+                                                stars. Requires 4 perfect diet weeks.
                                             </p>
                                             <div class="brand-card-actions">
                                                 <button type="button" class="brand-action-btn primary"
-                                                    id="brandSelectBtn-6" onclick="switchBrandLogo(6)">SET
-                                                    ACTIVE</button>
-                                                <a href="/static/assets/logo-option6-aero-stride.svg"
-                                                    download="aeriva-logo-aero-stride.svg"
+                                                    id="brandSelectBtn-5" onclick="switchBrandLogo(5)" disabled>🔒 LOCKED</button>
+                                                <a href="/static/assets/logo-tier5-champion.svg"
+                                                    download="aeriva-lv5-solar-champion.svg"
+                                                    class="brand-action-btn secondary">SVG ⤓</a>
+                                            </div>
+                                        </div>
+
+                                        <!-- LEVEL 6: EMERGING APEX -->
+                                        <div class="brand-logo-card locked" id="brandCard-6">
+                                            <div class="brand-preview-wrap">
+                                                <img src="/static/assets/logo-tier6-apex.svg"
+                                                    alt="Level 6: Emerging Apex" class="brand-preview-svg" />
+                                                <span class="brand-lock-overlay" id="brandLockOverlay-6">🔒 LVL 06</span>
+                                            </div>
+                                            <h4 class="brand-badge-title">Emerging Apex</h4>
+                                            <span class="brand-badge-kicker" id="brandLockBadge-6">UNLOCKS AT LEVEL 06</span>
+                                            <p class="brand-badge-specs">
+                                                Sovereign solar-halo apex emblem with mint orbital trim &amp; winged
+                                                crest. Pinnacle reward for 5 perfect weeks.
+                                            </p>
+                                            <div class="brand-card-actions">
+                                                <button type="button" class="brand-action-btn primary"
+                                                    id="brandSelectBtn-6" onclick="switchBrandLogo(6)" disabled>🔒 LOCKED</button>
+                                                <a href="/static/assets/logo-tier6-apex.svg"
+                                                    download="aeriva-lv6-emerging-apex.svg"
                                                     class="brand-action-btn secondary">SVG ⤓</a>
                                             </div>
                                         </div>
@@ -2829,7 +2862,7 @@
     </div>
 
 
-    <script src="/static/app.js?v=31.0"></script>
+    <script src="/static/app.js?v=33.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="/static/aeriva-animations.js?v=29.0" defer></script>
 

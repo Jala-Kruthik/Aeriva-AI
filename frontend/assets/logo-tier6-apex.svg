@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Level 6: Emerging Apex (Sovereign Winged Diamond Seal & Mint-Gold Halo) -->
+  <rect x="5" y="5" width="150" height="150" rx="34" fill="#0B0B0F" stroke="#00D1A0" stroke-width="4" />
+  <!-- Solar Halo Crown Rays -->
+  <polygon points="80,10 92,28 114,16 112,38 138,34 126,56 148,66 132,84 148,104 124,114 132,136 108,132 98,150 80,136 62,150 52,132 28,136 36,114 12,104 28,84 12,66 34,56 22,34 48,38 46,16 68,28" fill="#1C1917" stroke="#FFC400" stroke-width="2.5" stroke-linejoin="round" />
+  <!-- Sovereign Mint & Volt Orbital Rings -->
+  <circle cx="80" cy="82" r="49" fill="#0B0B0F" stroke="#00D1A0" stroke-width="3.5" />
+  <circle cx="80" cy="82" r="41" fill="#111827" stroke="#FF4D2E" stroke-width="2.5" stroke-dasharray="10 5" />
+  <!-- Winged Apex Crest -->
+  <polygon points="32,74 52,68 48,84 26,86" fill="#FFC400" />
+  <polygon points="128,74 108,68 112,84 134,86" fill="#FFC400" />
+  <!-- Apex A + Barbell -->
+  <polyline points="54,112 80,44 106,112" fill="none" stroke="#C6FF00" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="40" y="82" width="80" height="7" rx="2" fill="#F4F2EC" />
+  <rect x="33" y="67" width="9" height="37" rx="3" fill="#FF4D2E" stroke="#0B0B0F" stroke-width="1.5" />
+  <rect x="118" y="67" width="9" height="37" rx="3" fill="#FF4D2E" stroke="#0B0B0F" stroke-width="1.5" />
+  <!-- Radiant Sovereign Star Crown -->
+  <polygon points="80,17 85,28 96,28 87,35 90,46 80,39 70,46 73,35 64,28 75,28" fill="#FFC400" stroke="#0B0B0F" stroke-width="1.5" />
+</svg>
