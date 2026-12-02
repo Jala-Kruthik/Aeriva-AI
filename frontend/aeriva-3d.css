@@ -14,13 +14,333 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .aeriva-3d-scene,
-  .depth-parallax-layer,
-  .tilt-card,
-  .hero-3d-element {
+  .trainer-cutout,
+  .volt-lvlup-sticker,
+  .marquee-track,
+  .aeriva-trigger-btn,
+  .siren-beacon,
+  .siren-emoji {
     transform: none !important;
     animation: none !important;
   }
+}
+
+/* --------------------------------------------------------------------------
+   STADIUM BROADCAST CONTINUOUS KINETIC MOTION (100% GPU COMPOSITED)
+   -------------------------------------------------------------------------- */
+
+/* Infinite Auth Hero Marquee */
+.volt-marquee-ticker {
+  overflow: hidden;
+  padding: 0 !important;
+}
+
+.marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 10px 0;
+  will-change: transform;
+  animation: stadiumMarquee 18s linear infinite;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes stadiumMarquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* Floating & Popping LVL UP Sticker */
+.volt-lvlup-sticker {
+  animation: stickerFloat 3.2s ease-in-out infinite;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  cursor: default;
+}
+
+.volt-lvlup-sticker:hover {
+  transform: rotate(6deg) scale(1.14) !important;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+@keyframes stickerFloat {
+  0%, 100% { transform: rotate(-10deg) translateY(0px); }
+  50% { transform: rotate(-5deg) translateY(-7px); }
+}
+
+/* Brand Logo Micro-Interaction */
+.volt-badge-logo,
+.hud-brand-icon {
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+.volt-badge-logo:hover,
+.hud-brand-icon:hover {
+  transform: rotate(-8deg) scale(1.1);
+}
+
+.brand-logo-card {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+
+.brand-logo-card:hover {
+  transform: translate(-3px, -4px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.brand-logo-card .brand-preview-svg {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.brand-logo-card:hover .brand-preview-svg {
+  transform: scale(1.1) rotate(-4deg);
+}
+
+/* Tactile Card Lift & Athletic Press */
+.vital-card,
+.stat-panel,
+.timeline-panel,
+.precaution-pillar-card,
+.next-day-planner-panel,
+.next-day-meal-card,
+.account-panel,
+.monthly-stat-card {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vital-card:hover,
+.precaution-pillar-card:hover,
+.next-day-meal-card:hover,
+.monthly-stat-card:hover {
+  transform: translate(-2px, -3px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+/* Broadcast CTA Sheen Sweep */
+.neon-button.primary,
+#launchExerciseModeBtn,
+.siren-primary-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.neon-button.primary::after,
+#launchExerciseModeBtn::after,
+.siren-primary-btn::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -130%;
+  width: 55%;
+  height: 140%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.48) 50%, transparent 80%);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  animation: ctaSheen 4.2s ease-in-out infinite;
+}
+
+@keyframes ctaSheen {
+  0%, 62% { left: -130%; }
+  100% { left: 160%; }
+}
+
+/* Animated Candy-Stripe Flow inside Progress Bars */
+.xp-fill,
+.progress-fill.cyan-fill,
+#stepProgressBar,
+#waterPanelProgress,
+.macro-bar-fill {
+  position: relative;
+  overflow: hidden;
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xp-fill::after,
+.progress-fill.cyan-fill::after,
+#stepProgressBar::after,
+#waterPanelProgress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.22) 0px,
+    rgba(255, 255, 255, 0.22) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  background-size: 22.6px 22.6px;
+  animation: stripeGlide 1.2s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes stripeGlide {
+  0% { background-position: 0 0; }
+  100% { background-position: 22.6px 0; }
+}
+
+/* Segmented Battery Wave Pulse */
+.segmented-block.filled-volt {
+  animation: segmentPulse 2.2s ease-in-out infinite;
+}
+.segmented-block.filled-volt:nth-child(2) { animation-delay: 0.18s; }
+.segmented-block.filled-volt:nth-child(3) { animation-delay: 0.36s; }
+.segmented-block.filled-volt:nth-child(4) { animation-delay: 0.54s; }
+.segmented-block.filled-volt:nth-child(5) { animation-delay: 0.72s; }
+
+@keyframes segmentPulse {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  50% { opacity: 0.78; transform: scaleY(0.88); }
+}
+
+/* Trainer Hero Cutout Subtle Athletic Bob */
+.trainer-cutout {
+  animation: trainerFloat 4s ease-in-out infinite;
+}
+
+@keyframes trainerFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+/* Dynamic List Staggered Entrance (Routine, Food Logs, Next-Day Cards) */
+.aeriva-row-enter {
+  opacity: 0;
+  animation: aerivaRowSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes aerivaRowSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Chrono Blocks Hover Pop */
+.chrono-time-block {
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+
+.chrono-time-block:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+/* Modal Elastic Pop-In */
+.modal:not(.hidden) .modal-card {
+  animation: modalSpringIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes modalSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Floating Chatbot Launcher Bob & Bubble Slide-In */
+.aeriva-trigger-btn {
+  animation: botTriggerBob 3.4s ease-in-out infinite;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.aeriva-trigger-btn:hover {
+  animation-play-state: paused;
+  transform: scale(1.1) rotate(-4deg);
+}
+
+@keyframes botTriggerBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.aeriva-chat-popup:not(.hidden) {
+  animation: chatPopupIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chatPopupIn {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aeriva-msg-row.bot-msg {
+  animation: msgSlideLeft 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.aeriva-msg-row.user-msg {
+  animation: msgSlideRight 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes msgSlideLeft {
+  0% { opacity: 0; transform: translateX(-10px) translateY(4px); }
+  100% { opacity: 1; transform: translateX(0) translateY(0); }
+}
+
+@keyframes msgSlideRight {
+  0% { opacity: 0; transform: translateX(10px) translateY(4px); }
+  100% { opacity: 1; transform: translateX(0) translateY(0); }
+}
+
+/* Floating XP Gain Toast Burst */
+.xp-float-burst {
+  position: fixed;
+  z-index: 10050;
+  background: var(--volt);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  padding: 6px 14px;
+  pointer-events: none;
+  animation: xpFloatUp 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes xpFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -34px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -52px) scale(0.9);
+  }
+}
+
+/* AI Advice Speech Bubble Pop */
+.ai-suggestion {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+.ai-suggestion:hover {
+  transform: translate(-2px, -2px) rotate(-0.5deg);
+  box-shadow: 6px 6px 0 var(--ink);
 }
 
 /* --------------------------------------------------------------------------
@@ -83,54 +403,49 @@
 }
 
 /* --------------------------------------------------------------------------
-   SCROLL REVEAL ANIMATIONS
+   SCROLL REVEAL ANIMATIONS (Never stuck hidden)
    -------------------------------------------------------------------------- */
-.scroll-reveal {
+.scroll-reveal.reveal-pending {
   opacity: 0;
-  transform: translateY(32px) rotateX(12deg);
-  transform-origin: center bottom;
-  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(22px) scale(0.985);
 }
 
 .scroll-reveal.revealed {
   opacity: 1;
-  transform: translateY(0) rotateX(0);
+  transform: translateY(0) scale(1);
+  transition: opacity 0.48s ease, transform 0.52s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Stagger children */
-.scroll-reveal-stagger > * {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+@keyframes aerivaCardPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-.scroll-reveal-stagger.revealed > *:nth-child(1) { transition-delay: 0.05s; }
-.scroll-reveal-stagger.revealed > *:nth-child(2) { transition-delay: 0.10s; }
-.scroll-reveal-stagger.revealed > *:nth-child(3) { transition-delay: 0.15s; }
-.scroll-reveal-stagger.revealed > *:nth-child(4) { transition-delay: 0.20s; }
-.scroll-reveal-stagger.revealed > *:nth-child(5) { transition-delay: 0.25s; }
-.scroll-reveal-stagger.revealed > *:nth-child(6) { transition-delay: 0.30s; }
-
-.scroll-reveal-stagger.revealed > * {
-  opacity: 1;
-  transform: translateY(0);
+.aeriva-card-pop {
+  animation: aerivaCardPopIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* --------------------------------------------------------------------------
-   TAB SWITCH 3D FLIP
+   TAB SWITCH 3D BROADCAST FLIP
    -------------------------------------------------------------------------- */
 .tab-flip-enter {
-  animation: tabFlipIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tabFlipIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes tabFlipIn {
   0% {
     opacity: 0;
-    transform: perspective(900px) rotateY(-8deg) translateX(-20px);
+    transform: perspective(1000px) rotateY(-4deg) translateY(12px);
   }
   100% {
     opacity: 1;
-    transform: perspective(900px) rotateY(0) translateX(0);
+    transform: perspective(1000px) rotateY(0) translateY(0);
   }
 }
 
