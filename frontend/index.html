@@ -16,7 +16,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=33.0">
+    <link rel="stylesheet" href="/static/style.css?v=34.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=19.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1209,10 +1209,8 @@
                             <div class="trainer-avatar-banner"
                                 style="display: flex; align-items: center; gap: 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.35); padding: 10px 14px; border-radius: 14px; margin-bottom: 14px;">
                                 <div
-                                    style="width: 56px; height: 42px; border-radius: 10px; overflow: hidden; border: 2px solid #22D3EE; flex-shrink: 0; box-shadow: 0 0 14px rgba(34, 211, 238, 0.45); background: #0F172A;">
-                                    <video id="moveCoachMiniVideo" src="/static/videos/squat.mp4" autoplay loop muted
-                                        playsinline
-                                        style="width: 100%; height: 100%; object-fit: cover;"></video>
+                                    style="width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; border: 2px solid #22D3EE; flex-shrink: 0; box-shadow: 0 0 14px rgba(34, 211, 238, 0.45); background: #0F172A;">
+                                    ⚡
                                 </div>
                                 <div style="flex: 1;">
                                     <div id="moveAiCoachKicker"
@@ -1234,10 +1232,10 @@
                                 Calculated dynamically by AI according to your daily routine, food intake, and steps walked.
                             </div>
 
-                            <!-- INLINE AI EXERCISE VIDEO PLAYER (LIVE MOTION DEMO IN MOVE) -->
+                            <!-- INLINE AI EXERCISE DEMO PLAYER (REAL AI MP4 WHEN CONFIGURED, ARTICULATED STEP-BY-STEP GUIDE FALLBACK) -->
                             <div class="move-ai-video-stage" id="moveInlineVideoStage">
                                 <div class="move-video-top-row">
-                                    <span class="move-video-badge" id="moveVideoActiveTitle">🎬 AI VIDEO · SELECT EXERCISE</span>
+                                    <span class="move-video-badge" id="moveVideoActiveTitle">🎬 STEP-BY-STEP · SELECT EXERCISE</span>
                                     <div class="move-video-controls">
                                         <button type="button" class="move-speed-btn" onclick="setMovePreviewSpeed(0.5, this)">0.5x</button>
                                         <button type="button" class="move-speed-btn active" onclick="setMovePreviewSpeed(1.0, this)">1.0x</button>
@@ -1246,14 +1244,23 @@
                                     </div>
                                 </div>
                                 <div class="move-video-frame-wrap">
-                                    <video id="moveInlineVideoPlayer" class="move-video-player" src="/static/videos/squat.mp4"
+                                    <video id="moveInlineVideoPlayer" class="move-video-player hidden"
                                         autoplay loop muted playsinline preload="auto"></video>
+                                    <div id="moveArticulatedStage" class="move-articulated-stage">
+                                        <canvas id="moveArticulatedCanvas" class="move-articulated-canvas"></canvas>
+                                        <div class="move-articulated-hud">
+                                            <span class="move-step-pill" id="moveArticulatedStepCue">STEP 1 · STARTING FORM</span>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="move-video-reason" id="moveVideoRoutineReason">
-                                    Tap any AI-suggested exercise below to watch its step-by-step generated demonstration video.
+                                    Tap any AI-suggested exercise below to view the step-by-step form demonstration.
+                                </div>
+                                <div class="move-video-provider-note hidden" id="moveVideoProviderNotice">
+                                    ℹ️ To generate real neural Image-to-Video MP4s from the athlete photos, add <code>GEMINI_API_KEY</code> (Veo), <code>RUNWAY_API_KEY</code>, or <code>FAL_KEY</code> in <code>.env</code> and run <code>python scripts/generate_videos.py</code>.
                                 </div>
                                 <div class="move-video-chips" id="moveInlineVideoChips">
-                                    <!-- Populated dynamically with AI-suggested exercise video pills -->
+                                    <!-- Populated dynamically with AI-suggested exercise pills -->
                                 </div>
                             </div>
 
@@ -2888,7 +2895,7 @@
     </div>
 
 
-    <script src="/static/app.js?v=34.0"></script>
+    <script src="/static/app.js?v=35.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="/static/aeriva-animations.js?v=29.0" defer></script>
 

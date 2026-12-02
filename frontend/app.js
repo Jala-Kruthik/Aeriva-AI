@@ -2916,32 +2916,113 @@ function getExerciseVideoUrl(key, name, explicitUrl) {
     return EXERCISE_VIDEO_FILES.squat;
 }
 
+let movePreviewAnimId = null;
+let movePreviewState = {
+    key: "squat",
+    name: "Squats",
+    isPlaying: true,
+    progress: 0,
+    speed: 1.0,
+    lastTs: 0,
+    hasRealVideo: false
+};
+
+function stopMoveInlineAnimator() {
+    if (movePreviewAnimId) {
+        cancelAnimationFrame(movePreviewAnimId);
+        movePreviewAnimId = null;
+    }
+}
+
+function startMoveInlineAnimator(key, name) {
+    stopMoveInlineAnimator();
+    movePreviewState.key = key || "squat";
+    movePreviewState.name = name || "Exercise";
+    movePreviewState.isPlaying = true;
+    movePreviewState.progress = 0;
+    movePreviewState.lastTs = 0;
+
+    const canvas = document.getElementById("moveArticulatedCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const cueEl = document.getElementById("moveArticulatedStepCue");
+
+    function frame(ts) {
+        const stage = document.getElementById("moveArticulatedStage");
+        if (!stage || stage.classList.contains("hidden")) {
+            movePreviewAnimId = null;
+            return;
+        }
+        if (!movePreviewState.lastTs) movePreviewState.lastTs = ts;
+        const dt = Math.min((ts - movePreviewState.lastTs) / 1000, 0.1);
+        movePreviewState.lastTs = ts;
+
+        if (movePreviewState.isPlaying) {
+            const dur = typeof getExerciseCycleDuration === "function"
+                ? getExerciseCycleDuration(movePreviewState.key, movePreviewState.name)
+                : 3.4;
+            movePreviewState.progress = (movePreviewState.progress + (dt * movePreviewState.speed) / dur) % 1;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const curW = Math.round(rect.width) || 560;
+        const curH = Math.round(rect.height) || 270;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (canvas.width !== Math.floor(curW * dpr) || canvas.height !== Math.floor(curH * dpr)) {
+            canvas.width = Math.floor(curW * dpr);
+            canvas.height = Math.floor(curH * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        renderAthleteAIVideo(ctx, movePreviewState.key, movePreviewState.name, movePreviewState.progress, curW, curH, cueEl);
+        ctx.restore();
+
+        movePreviewAnimId = requestAnimationFrame(frame);
+    }
+
+    movePreviewAnimId = requestAnimationFrame(frame);
+}
+
 function selectMovePreviewExercise(idx) {
     if (!activeWorkoutExercises || !activeWorkoutExercises.length) return;
     selectedMoveVideoIndex = Math.max(0, Math.min(idx, activeWorkoutExercises.length - 1));
     const ex = activeWorkoutExercises[selectedMoveVideoIndex];
     const videoUrl = getExerciseVideoUrl(ex.key, ex.name, ex.video_mp4);
+    const hasReal = Boolean(ex.has_real_video);
+    movePreviewState.hasRealVideo = hasReal;
 
     const player = document.getElementById("moveInlineVideoPlayer");
-    const miniPlayer = document.getElementById("moveCoachMiniVideo");
+    const artStage = document.getElementById("moveArticulatedStage");
+    const noteEl = document.getElementById("moveVideoProviderNotice");
     const titleEl = document.getElementById("moveVideoActiveTitle");
     const reasonEl = document.getElementById("moveVideoRoutineReason");
     const playBtn = document.getElementById("movePreviewPlayBtn");
 
-    if (player && player.getAttribute("src") !== videoUrl) {
-        player.setAttribute("src", videoUrl);
-        player.load();
+    if (hasReal && player) {
+        stopMoveInlineAnimator();
+        if (artStage) artStage.classList.add("hidden");
+        player.classList.remove("hidden");
+        if (noteEl) noteEl.classList.add("hidden");
+        if (player.getAttribute("src") !== videoUrl) {
+            player.setAttribute("src", videoUrl);
+            player.load();
+        }
+        player.playbackRate = movePreviewState.speed;
         player.play().catch(() => {});
-    } else if (player) {
-        player.play().catch(() => {});
+        if (titleEl) titleEl.textContent = `🎬 AI VIDEO · ${(ex.name || "EXERCISE").toUpperCase()}`;
+    } else {
+        if (player) {
+            player.pause();
+            player.classList.add("hidden");
+        }
+        if (artStage) artStage.classList.remove("hidden");
+        if (noteEl) noteEl.classList.remove("hidden");
+        startMoveInlineAnimator(ex.key, ex.name);
+        if (titleEl) titleEl.textContent = `⚡ STEP-BY-STEP · ${(ex.name || "EXERCISE").toUpperCase()}`;
     }
-    if (miniPlayer && miniPlayer.getAttribute("src") !== videoUrl) {
-        miniPlayer.setAttribute("src", videoUrl);
-        miniPlayer.load();
-        miniPlayer.play().catch(() => {});
-    }
+
     if (playBtn) playBtn.textContent = "⏸";
-    if (titleEl) titleEl.textContent = `🎬 AI VIDEO · ${(ex.name || "EXERCISE").toUpperCase()}`;
     if (reasonEl) {
         reasonEl.textContent = ex.routine_reason
             ? `🤖 AI Routine Fit: ${ex.routine_reason}`
@@ -2954,8 +3035,9 @@ function selectMovePreviewExercise(idx) {
 }
 
 function setMovePreviewSpeed(rate, btnEl) {
+    movePreviewState.speed = rate;
     const player = document.getElementById("moveInlineVideoPlayer");
-    if (player) player.playbackRate = rate;
+    if (player && movePreviewState.hasRealVideo) player.playbackRate = rate;
     document.querySelectorAll("#moveInlineVideoStage .move-video-controls .move-speed-btn").forEach(b => {
         if (b.id !== "movePreviewPlayBtn") b.classList.remove("active");
     });
@@ -2965,14 +3047,18 @@ function setMovePreviewSpeed(rate, btnEl) {
 function toggleMovePreviewPlayback() {
     const player = document.getElementById("moveInlineVideoPlayer");
     const btn = document.getElementById("movePreviewPlayBtn");
-    if (!player) return;
-    if (player.paused) {
-        player.play().catch(() => {});
-        if (btn) btn.textContent = "⏸";
-    } else {
-        player.pause();
-        if (btn) btn.textContent = "▶";
+    if (movePreviewState.hasRealVideo && player) {
+        if (player.paused) {
+            player.play().catch(() => {});
+            if (btn) btn.textContent = "⏸";
+        } else {
+            player.pause();
+            if (btn) btn.textContent = "▶";
+        }
+        return;
     }
+    movePreviewState.isPlaying = !movePreviewState.isPlaying;
+    if (btn) btn.textContent = movePreviewState.isPlaying ? "⏸" : "▶";
 }
 
 function setPopupVideoSpeed(rate, btnEl) {
@@ -3757,7 +3843,210 @@ function drawCVMuscleHeatmap(ctx, cx, cy, rx, ry, label, alpha) {
     ctx.restore();
 }
 
-// Cyber Fitness Stage Arena Backdrop
+// Articulated Full-Body Step-by-Step Biomechanical Engine (Real Joint Motion, Zero Static Photo Shake)
+function _lerpPt(a, b, u) {
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+}
+
+function _sampleKeyframes(keyframes, t) {
+    const n = keyframes.length;
+    const scaled = ((t % 1) + 1) % 1 * (n - 1);
+    const idx = Math.min(n - 2, Math.floor(scaled));
+    const frac = scaled - idx;
+    const smooth = 0.5 * (1 - Math.cos(Math.PI * frac));
+    const pA = keyframes[idx];
+    const pB = keyframes[idx + 1];
+    const out = { label: frac < 0.5 ? pA.label : pB.label };
+    const joints = ["head", "neck", "hip", "lSh", "rSh", "lEl", "rEl", "lWr", "rWr", "lKn", "rKn", "lAn", "rAn"];
+    for (const j of joints) {
+        out[j] = _lerpPt(pA[j], pB[j], smooth);
+    }
+    return out;
+}
+
+function _drawLimb(ctx, a, b, width, color, borderColor = "#0B0B0F") {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = width + 4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawArticulatedAthlete(ctx, normPose, w, h, floorY) {
+    const scaleX = Math.min(w * 0.72, 320);
+    const scaleY = Math.min(floorY - 26, 210);
+    const ox = w / 2 - scaleX / 2;
+    const oy = floorY - scaleY - 4;
+    const pt = (v) => [ox + v[0] * scaleX, oy + v[1] * scaleY];
+
+    const head = pt(normPose.head), neck = pt(normPose.neck), hip = pt(normPose.hip);
+    const lSh = pt(normPose.lSh), rSh = pt(normPose.rSh);
+    const lEl = pt(normPose.lEl), rEl = pt(normPose.rEl);
+    const lWr = pt(normPose.lWr), rWr = pt(normPose.rWr);
+    const lKn = pt(normPose.lKn), rKn = pt(normPose.rKn);
+    const lAn = pt(normPose.lAn), rAn = pt(normPose.rAn);
+
+    // Subtle ground contact shadow
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(hip[0], floorY + 2, 48, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Back limbs first (slightly shaded skin/athletic tights)
+    _drawLimb(ctx, lSh, lEl, 10, "#94A3B8");
+    _drawLimb(ctx, lEl, lWr, 8, "#CBD5E1");
+    _drawLimb(ctx, hip, lKn, 13, "#334155");
+    _drawLimb(ctx, lKn, lAn, 10, "#94A3B8");
+
+    // Torso (Athletic Volt-trimmed top + Ink shorts)
+    _drawLimb(ctx, neck, hip, 20, "#F4F1EA");
+    _drawLimb(ctx, lSh, rSh, 14, "#C6FF00");
+
+    // Front limbs
+    _drawLimb(ctx, hip, rKn, 14, "#1E293B");
+    _drawLimb(ctx, rKn, rAn, 11, "#E2E8F0");
+    _drawLimb(ctx, rSh, rEl, 11, "#F4F1EA");
+    _drawLimb(ctx, rEl, rWr, 9, "#E2E8F0");
+
+    // Sneakers & Gloves/Wrists accents
+    for (const foot of [lAn, rAn]) {
+        ctx.save();
+        ctx.fillStyle = "#FF4D2E";
+        ctx.strokeStyle = "#0B0B0F";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(foot[0], foot[1], 10, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Head with athletic headband
+    ctx.save();
+    ctx.fillStyle = "#F4F1EA";
+    ctx.strokeStyle = "#0B0B0F";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(head[0], head[1], 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#FF4D2E";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(head[0] - 11, head[1] - 4);
+    ctx.lineTo(head[0] + 11, head[1] - 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing AI tracking joint nodes on moving joints
+    for (const j of [rEl, lEl, hip, rKn, lKn]) {
+        drawCVJoint(ctx, j[0], j[1], null, true);
+    }
+}
+
+const ARTICULATED_POSES = {
+    jumping_jacks: [
+        { label: "STEP 1/4 · FEET TOGETHER · ARMS BY SIDES", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.44,0.25], rSh:[0.56,0.25], lEl:[0.42,0.41], rEl:[0.58,0.41], lWr:[0.41,0.56], rWr:[0.59,0.56], hip:[0.50,0.52], lKn:[0.47,0.74], rKn:[0.53,0.74], lAn:[0.46,0.96], rAn:[0.54,0.96] },
+        { label: "STEP 2/4 · JUMP OUT · ARMS SWEEPING WIDE", head:[0.50,0.10], neck:[0.50,0.19], lSh:[0.44,0.21], rSh:[0.56,0.21], lEl:[0.30,0.18], rEl:[0.70,0.18], lWr:[0.20,0.15], rWr:[0.80,0.15], hip:[0.50,0.48], lKn:[0.40,0.70], rKn:[0.60,0.70], lAn:[0.34,0.92], rAn:[0.66,0.92] },
+        { label: "STEP 3/4 · PEAK STAR · HANDS OVERHEAD", head:[0.50,0.08], neck:[0.50,0.17], lSh:[0.44,0.19], rSh:[0.56,0.19], lEl:[0.37,0.09], rEl:[0.63,0.09], lWr:[0.46,0.02], rWr:[0.54,0.02], hip:[0.50,0.46], lKn:[0.36,0.70], rKn:[0.64,0.70], lAn:[0.28,0.95], rAn:[0.72,0.95] },
+        { label: "STEP 4/4 · SOFT LANDING · RETURN TO START", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.44,0.25], rSh:[0.56,0.25], lEl:[0.42,0.41], rEl:[0.58,0.41], lWr:[0.41,0.56], rWr:[0.59,0.56], hip:[0.50,0.52], lKn:[0.47,0.74], rKn:[0.53,0.74], lAn:[0.46,0.96], rAn:[0.54,0.96] },
+    ],
+    squat: [
+        { label: "STEP 1/4 · FEET SHOULDER-WIDTH · CHEST UP", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.45,0.25], rSh:[0.55,0.25], lEl:[0.43,0.40], rEl:[0.57,0.40], lWr:[0.43,0.54], rWr:[0.57,0.54], hip:[0.50,0.52], lKn:[0.45,0.74], rKn:[0.55,0.74], lAn:[0.45,0.96], rAn:[0.55,0.96] },
+        { label: "STEP 2/4 · HINGE HIPS BACK · ARMS FORWARD", head:[0.46,0.22], neck:[0.45,0.31], lSh:[0.41,0.33], rSh:[0.49,0.33], lEl:[0.54,0.33], rEl:[0.58,0.33], lWr:[0.66,0.32], rWr:[0.70,0.32], hip:[0.39,0.59], lKn:[0.51,0.76], rKn:[0.56,0.76], lAn:[0.46,0.96], rAn:[0.54,0.96] },
+        { label: "STEP 3/4 · 90° PARALLEL HOLD · HEELS PLANTED", head:[0.44,0.32], neck:[0.42,0.41], lSh:[0.39,0.43], rSh:[0.46,0.43], lEl:[0.55,0.42], rEl:[0.59,0.42], lWr:[0.68,0.40], rWr:[0.72,0.40], hip:[0.34,0.70], lKn:[0.53,0.72], rKn:[0.58,0.72], lAn:[0.46,0.96], rAn:[0.54,0.96] },
+        { label: "STEP 4/4 · DRIVE UP · OVERHEAD REACH", head:[0.50,0.12], neck:[0.50,0.21], lSh:[0.45,0.23], rSh:[0.55,0.23], lEl:[0.43,0.12], rEl:[0.57,0.12], lWr:[0.45,0.03], rWr:[0.55,0.03], hip:[0.50,0.52], lKn:[0.45,0.74], rKn:[0.55,0.74], lAn:[0.45,0.96], rAn:[0.55,0.96] },
+        { label: "STEP 1/4 · RESET BREATH · READY NEXT REP", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.45,0.25], rSh:[0.55,0.25], lEl:[0.43,0.40], rEl:[0.57,0.40], lWr:[0.43,0.54], rWr:[0.57,0.54], hip:[0.50,0.52], lKn:[0.45,0.74], rKn:[0.55,0.74], lAn:[0.45,0.96], rAn:[0.55,0.96] },
+    ],
+    pushup: [
+        { label: "STEP 1/4 · HIGH PLANK · HANDS UNDER SHOULDERS", head:[0.76,0.44], neck:[0.70,0.50], lSh:[0.67,0.52], rSh:[0.70,0.52], lEl:[0.69,0.70], rEl:[0.72,0.70], lWr:[0.70,0.92], rWr:[0.73,0.92], hip:[0.44,0.66], lKn:[0.29,0.78], rKn:[0.31,0.78], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+        { label: "STEP 2/4 · LOWER CHEST WITH CONTROL (INHALE)", head:[0.78,0.58], neck:[0.71,0.63], lSh:[0.68,0.64], rSh:[0.71,0.64], lEl:[0.62,0.75], rEl:[0.65,0.75], lWr:[0.70,0.92], rWr:[0.73,0.92], hip:[0.44,0.76], lKn:[0.29,0.84], rKn:[0.31,0.84], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+        { label: "STEP 3/4 · HOLD 90° ELBOW DEPTH · CORE LOCKED", head:[0.79,0.66], neck:[0.72,0.72], lSh:[0.69,0.73], rSh:[0.72,0.73], lEl:[0.59,0.77], rEl:[0.62,0.77], lWr:[0.70,0.92], rWr:[0.73,0.92], hip:[0.44,0.82], lKn:[0.29,0.87], rKn:[0.31,0.87], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+        { label: "STEP 4/4 · PRESS UP EXPLOSIVELY (EXHALE)", head:[0.76,0.44], neck:[0.70,0.50], lSh:[0.67,0.52], rSh:[0.70,0.52], lEl:[0.69,0.70], rEl:[0.72,0.70], lWr:[0.70,0.92], rWr:[0.73,0.92], hip:[0.44,0.66], lKn:[0.29,0.78], rKn:[0.31,0.78], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+    ],
+    plank: [
+        { label: "STEP 1/3 · FOREARMS PLANTED · SPINE STRAIGHT", head:[0.78,0.58], neck:[0.71,0.64], lSh:[0.68,0.66], rSh:[0.71,0.66], lEl:[0.66,0.89], rEl:[0.69,0.89], lWr:[0.77,0.91], rWr:[0.80,0.91], hip:[0.44,0.71], lKn:[0.29,0.81], rKn:[0.31,0.81], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+        { label: "STEP 2/3 · BRACE ABS & GLUTES · SLOW INHALE", head:[0.78,0.57], neck:[0.71,0.62], lSh:[0.68,0.64], rSh:[0.71,0.64], lEl:[0.66,0.89], rEl:[0.69,0.89], lWr:[0.77,0.91], rWr:[0.80,0.91], hip:[0.44,0.69], lKn:[0.29,0.80], rKn:[0.31,0.80], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+        { label: "STEP 3/3 · HOLD RIGID 180° LINE · STEADY EXHALE", head:[0.78,0.58], neck:[0.71,0.64], lSh:[0.68,0.66], rSh:[0.71,0.66], lEl:[0.66,0.89], rEl:[0.69,0.89], lWr:[0.77,0.91], rWr:[0.80,0.91], hip:[0.44,0.71], lKn:[0.29,0.81], rKn:[0.31,0.81], lAn:[0.16,0.92], rAn:[0.18,0.92] },
+    ],
+    cat_cow: [
+        { label: "STEP 1/3 · TABLETOP · WRISTS UNDER SHOULDERS", head:[0.74,0.48], neck:[0.67,0.54], lSh:[0.65,0.56], rSh:[0.67,0.56], lEl:[0.65,0.74], rEl:[0.67,0.74], lWr:[0.65,0.92], rWr:[0.67,0.92], hip:[0.36,0.56], lKn:[0.35,0.90], rKn:[0.37,0.90], lAn:[0.20,0.93], rAn:[0.22,0.93] },
+        { label: "STEP 2/3 · INHALE COW · ARCH BELLY & LIFT CHEST", head:[0.76,0.40], neck:[0.67,0.51], lSh:[0.65,0.54], rSh:[0.67,0.54], lEl:[0.65,0.73], rEl:[0.67,0.73], lWr:[0.65,0.92], rWr:[0.67,0.92], hip:[0.35,0.52], lKn:[0.35,0.90], rKn:[0.37,0.90], lAn:[0.20,0.93], rAn:[0.22,0.93] },
+        { label: "STEP 3/3 · EXHALE CAT · ROUND SPINE & TUCK CHIN", head:[0.71,0.60], neck:[0.66,0.51], lSh:[0.64,0.52], rSh:[0.66,0.52], lEl:[0.65,0.72], rEl:[0.67,0.72], lWr:[0.65,0.92], rWr:[0.67,0.92], hip:[0.36,0.59], lKn:[0.35,0.90], rKn:[0.37,0.90], lAn:[0.20,0.93], rAn:[0.22,0.93] },
+        { label: "STEP 1/3 · RETURN TO NEUTRAL TABLETOP", head:[0.74,0.48], neck:[0.67,0.54], lSh:[0.65,0.56], rSh:[0.67,0.56], lEl:[0.65,0.74], rEl:[0.67,0.74], lWr:[0.65,0.92], rWr:[0.67,0.92], hip:[0.36,0.56], lKn:[0.35,0.90], rKn:[0.37,0.90], lAn:[0.20,0.93], rAn:[0.22,0.93] },
+    ],
+    glute_bridge: [
+        { label: "STEP 1/4 · LIE SUPINE · FEET FLAT HIP-WIDTH", head:[0.20,0.83], neck:[0.28,0.88], lSh:[0.30,0.89], rSh:[0.32,0.89], lEl:[0.41,0.91], rEl:[0.43,0.91], lWr:[0.52,0.93], rWr:[0.54,0.93], hip:[0.51,0.89], lKn:[0.66,0.61], rKn:[0.68,0.61], lAn:[0.74,0.93], rAn:[0.76,0.93] },
+        { label: "STEP 2/4 · DRIVE HEELS · LIFT HIPS UPWARD", head:[0.20,0.83], neck:[0.28,0.87], lSh:[0.30,0.88], rSh:[0.32,0.88], lEl:[0.41,0.91], rEl:[0.43,0.91], lWr:[0.52,0.93], rWr:[0.54,0.93], hip:[0.52,0.69], lKn:[0.67,0.58], rKn:[0.69,0.58], lAn:[0.74,0.93], rAn:[0.76,0.93] },
+        { label: "STEP 3/4 · SQUEEZE GLUTES AT BRIDGE PEAK (2S)", head:[0.20,0.83], neck:[0.28,0.87], lSh:[0.30,0.88], rSh:[0.32,0.88], lEl:[0.41,0.91], rEl:[0.43,0.91], lWr:[0.52,0.93], rWr:[0.54,0.93], hip:[0.52,0.67], lKn:[0.67,0.58], rKn:[0.69,0.58], lAn:[0.74,0.93], rAn:[0.76,0.93] },
+        { label: "STEP 4/4 · LOWER SPINE SMOOTHLY TO MAT", head:[0.20,0.83], neck:[0.28,0.88], lSh:[0.30,0.89], rSh:[0.32,0.89], lEl:[0.41,0.91], rEl:[0.43,0.91], lWr:[0.52,0.93], rWr:[0.54,0.93], hip:[0.51,0.89], lKn:[0.66,0.61], rKn:[0.68,0.61], lAn:[0.74,0.93], rAn:[0.76,0.93] },
+    ],
+    childs_pose: [
+        { label: "STEP 1/3 · KNEEL WIDE · SINK HIPS ON HEELS", head:[0.58,0.68], neck:[0.52,0.69], lSh:[0.50,0.70], rSh:[0.52,0.70], lEl:[0.63,0.84], rEl:[0.65,0.84], lWr:[0.75,0.91], rWr:[0.77,0.91], hip:[0.29,0.75], lKn:[0.42,0.90], rKn:[0.44,0.90], lAn:[0.22,0.93], rAn:[0.24,0.93] },
+        { label: "STEP 2/3 · REACH HANDS FORWARD · DEEP INHALE", head:[0.63,0.76], neck:[0.55,0.73], lSh:[0.53,0.74], rSh:[0.55,0.74], lEl:[0.68,0.87], rEl:[0.70,0.87], lWr:[0.83,0.92], rWr:[0.85,0.92], hip:[0.26,0.78], lKn:[0.42,0.90], rKn:[0.44,0.90], lAn:[0.22,0.93], rAn:[0.24,0.93] },
+        { label: "STEP 3/3 · EXHALE & RELAX LOWER LUMBAR", head:[0.58,0.68], neck:[0.52,0.69], lSh:[0.50,0.70], rSh:[0.52,0.70], lEl:[0.63,0.84], rEl:[0.65,0.84], lWr:[0.75,0.91], rWr:[0.77,0.91], hip:[0.29,0.75], lKn:[0.42,0.90], rKn:[0.44,0.90], lAn:[0.22,0.93], rAn:[0.24,0.93] },
+    ],
+    surya_namaskar: [
+        { label: "1/5 · PRANAMASANA (PRAYER POSE)", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.46,0.25], rSh:[0.54,0.25], lEl:[0.44,0.38], rEl:[0.56,0.38], lWr:[0.49,0.30], rWr:[0.51,0.30], hip:[0.50,0.53], lKn:[0.48,0.74], rKn:[0.52,0.74], lAn:[0.48,0.96], rAn:[0.52,0.96] },
+        { label: "2/5 · HASTAUTTANASANA (RAISED ARMS ARCH)", head:[0.47,0.14], neck:[0.48,0.23], lSh:[0.45,0.25], rSh:[0.52,0.25], lEl:[0.42,0.12], rEl:[0.46,0.12], lWr:[0.39,0.03], rWr:[0.42,0.03], hip:[0.52,0.53], lKn:[0.49,0.74], rKn:[0.52,0.74], lAn:[0.48,0.96], rAn:[0.52,0.96] },
+        { label: "3/5 · PADAHASTASANA (FORWARD FOLD)", head:[0.62,0.64], neck:[0.59,0.56], lSh:[0.58,0.54], rSh:[0.60,0.54], lEl:[0.57,0.72], rEl:[0.59,0.72], lWr:[0.55,0.93], rWr:[0.57,0.93], hip:[0.46,0.52], lKn:[0.48,0.74], rKn:[0.50,0.74], lAn:[0.48,0.96], rAn:[0.52,0.96] },
+        { label: "4/5 · BHUJANGASANA (COBRA LIFT)", head:[0.74,0.40], neck:[0.69,0.48], lSh:[0.66,0.51], rSh:[0.69,0.51], lEl:[0.66,0.72], rEl:[0.69,0.72], lWr:[0.66,0.92], rWr:[0.69,0.92], hip:[0.44,0.85], lKn:[0.29,0.90], rKn:[0.31,0.90], lAn:[0.16,0.93], rAn:[0.18,0.93] },
+        { label: "5/5 · ADHO MUKHA SVANASANA (DOWN DOG)", head:[0.59,0.62], neck:[0.56,0.57], lSh:[0.55,0.56], rSh:[0.57,0.56], lEl:[0.64,0.74], rEl:[0.66,0.74], lWr:[0.72,0.93], rWr:[0.74,0.93], hip:[0.44,0.34], lKn:[0.33,0.63], rKn:[0.35,0.63], lAn:[0.23,0.93], rAn:[0.25,0.93] },
+        { label: "RETURN · STAND TALL IN HEART CENTER", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.46,0.25], rSh:[0.54,0.25], lEl:[0.44,0.38], rEl:[0.56,0.38], lWr:[0.49,0.30], rWr:[0.51,0.30], hip:[0.50,0.53], lKn:[0.48,0.74], rKn:[0.52,0.74], lAn:[0.48,0.96], rAn:[0.52,0.96] },
+    ],
+    walk_jog: [
+        { label: "STEP 1/3 · DRIVE LEFT KNEE HIGH · SWING RIGHT ARM", head:[0.50,0.13], neck:[0.50,0.22], lSh:[0.44,0.24], rSh:[0.56,0.24], lEl:[0.39,0.36], rEl:[0.61,0.32], lWr:[0.36,0.26], rWr:[0.64,0.20], hip:[0.50,0.51], lKn:[0.40,0.61], rKn:[0.54,0.73], lAn:[0.42,0.82], rAn:[0.54,0.96] },
+        { label: "STEP 2/3 · MIDFOOT TRANSITION · CORE TALL", head:[0.50,0.14], neck:[0.50,0.23], lSh:[0.45,0.25], rSh:[0.55,0.25], lEl:[0.42,0.38], rEl:[0.58,0.38], lWr:[0.43,0.48], rWr:[0.57,0.48], hip:[0.50,0.52], lKn:[0.48,0.74], rKn:[0.52,0.74], lAn:[0.47,0.95], rAn:[0.53,0.95] },
+        { label: "STEP 3/3 · DRIVE RIGHT KNEE HIGH · SWING LEFT ARM", head:[0.50,0.13], neck:[0.50,0.22], lSh:[0.44,0.24], rSh:[0.56,0.24], lEl:[0.39,0.32], rEl:[0.61,0.36], lWr:[0.36,0.20], rWr:[0.64,0.26], hip:[0.50,0.51], lKn:[0.46,0.73], rKn:[0.60,0.61], lAn:[0.46,0.96], rAn:[0.58,0.82] },
+        { label: "STEP 1/3 · STEADY RHYTHMIC BREATH", head:[0.50,0.13], neck:[0.50,0.22], lSh:[0.44,0.24], rSh:[0.56,0.24], lEl:[0.39,0.36], rEl:[0.61,0.32], lWr:[0.36,0.26], rWr:[0.64,0.20], hip:[0.50,0.51], lKn:[0.40,0.61], rKn:[0.54,0.73], lAn:[0.42,0.82], rAn:[0.54,0.96] },
+    ]
+};
+
+function renderAthleteAIVideo(ctx, key, name, t, w, h, cueEl) {
+    ctx.clearRect(0, 0, w, h);
+    const floorY = h - 32;
+    drawAIArenaStage(ctx, w, h, floorY);
+
+    const k = (key || "").toLowerCase();
+    const n = (name || "").toLowerCase();
+
+    let mode = "squat";
+    if (k.includes("push") || n.includes("push") || k.includes("incline") || n.includes("chest")) mode = "pushup";
+    else if (k.includes("jump") || n.includes("jump") || n.includes("jack")) mode = "jumping_jacks";
+    else if (k.includes("walk") || n.includes("walk") || n.includes("jog") || k.includes("warm") || n.includes("warm")) mode = "walk_jog";
+    else if (k.includes("plank") || n.includes("plank")) mode = "plank";
+    else if (k.includes("cat") || n.includes("cat") || n.includes("spine")) mode = "cat_cow";
+    else if (k.includes("glute") || n.includes("glute") || n.includes("bridge") || n.includes("bird")) mode = "glute_bridge";
+    else if (k.includes("child") || n.includes("child") || k.includes("stretch") || n.includes("mobility") || n.includes("release")) mode = "childs_pose";
+    else if (k.includes("surya") || n.includes("surya") || n.includes("sun")) mode = "surya_namaskar";
+
+    const keyframes = ARTICULATED_POSES[mode] || ARTICULATED_POSES.squat;
+    const pose = _sampleKeyframes(keyframes, t);
+    if (cueEl) cueEl.textContent = pose.label;
+
+    drawArticulatedAthlete(ctx, pose, w, h, floorY);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(198, 255, 0, 0.95)";
+    ctx.font = "bold 10px 'JetBrains Mono', monospace";
+    ctx.fillText(`● STEP-BY-STEP BIOMECHANICS · ${(name || mode).toUpperCase().slice(0, 26)}`, 14, 18);
+    ctx.restore();
+}
+
 function drawAIArenaStage(ctx, w, h, floorY) {
     // 1. Dark Cyber Arena Gradient
     const bg = ctx.createRadialGradient(w / 2, h * 0.38, 20, w / 2, h * 0.38, w * 0.75);
@@ -3805,500 +4094,6 @@ function drawAIArenaStage(ctx, w, h, floorY) {
     ctx.lineWidth = 1.5;
     roundRect(ctx, matX, matY, matW, matH, 8, true, true);
 }
-
-// Framed Athlete Character Rendering with Kinematics & Holographic Cyber Vignette
-function drawFramedAthleteImage(ctx, img, targetX, targetY, targetW, targetH, rot, scale) {
-    if (!img || !img.complete || img.naturalWidth === 0) return false;
-    ctx.save();
-    ctx.translate(targetX, targetY);
-    if (rot) ctx.rotate(rot);
-    if (scale && scale !== 1) ctx.scale(scale, scale);
-
-    // Rounded clipping viewport
-    ctx.beginPath();
-    roundRect(ctx, -targetW / 2, -targetH / 2, targetW, targetH, 12, false, false);
-    ctx.save();
-    ctx.clip();
-
-    // Draw the athlete image
-    ctx.drawImage(img, -targetW / 2, -targetH / 2, targetW, targetH);
-
-    // Subtle atmospheric cyber tint & soft scanline
-    const rimGrad = ctx.createLinearGradient(0, -targetH / 2, 0, targetH / 2);
-    rimGrad.addColorStop(0, "rgba(6, 182, 212, 0.08)");
-    rimGrad.addColorStop(0.5, "rgba(0, 0, 0, 0)");
-    rimGrad.addColorStop(1, "rgba(139, 92, 246, 0.14)");
-    ctx.fillStyle = rimGrad;
-    ctx.fillRect(-targetW / 2, -targetH / 2, targetW, targetH);
-
-    ctx.restore();
-
-    // High-tech glowing frame border
-    ctx.strokeStyle = "rgba(6, 182, 212, 0.45)";
-    ctx.lineWidth = 1.5;
-    roundRect(ctx, -targetW / 2, -targetH / 2, targetW, targetH, 12, false, true);
-
-    // Cyber corner target brackets
-    ctx.strokeStyle = "#22D3EE";
-    ctx.lineWidth = 2.5;
-    const blen = 10;
-    const x0 = -targetW / 2, y0 = -targetH / 2, x1 = targetW / 2, y1 = targetH / 2;
-    // top-left
-    ctx.beginPath(); ctx.moveTo(x0, y0 + blen); ctx.lineTo(x0, y0); ctx.lineTo(x0 + blen, y0); ctx.stroke();
-    // top-right
-    ctx.beginPath(); ctx.moveTo(x1 - blen, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + blen); ctx.stroke();
-    // bottom-left
-    ctx.beginPath(); ctx.moveTo(x0, y0 + blen); ctx.lineTo(x0, y1); ctx.lineTo(x0 + blen, y1); ctx.stroke();
-    // bottom-right
-    ctx.beginPath(); ctx.moveTo(x1 - blen, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - blen); ctx.stroke();
-
-    ctx.restore();
-    return true;
-}
-
-// Telemetry Header on Live Video Canvas
-function drawCVTelemetryHeader(ctx, w, h, exerciseName) {
-    ctx.save();
-    // Top-left live badge
-    ctx.fillStyle = "rgba(6, 182, 212, 0.95)";
-    ctx.font = "bold 9px -apple-system, BlinkMacSystemFont, monospace";
-    ctx.fillText("● AI CV POSE TRACKING · 60FPS", 14, 16);
-
-    // Top-right live telemetry
-    ctx.fillStyle = "rgba(16, 185, 129, 0.95)";
-    ctx.font = "bold 9px -apple-system, BlinkMacSystemFont, monospace";
-    ctx.fillText("ACCURACY: 99.4% · BIOMECHANICS LOCKED", w - 230, 16);
-    ctx.restore();
-}
-
-// Fallback Wireframe Athlete if image is loading
-function drawLoadingAthleteWireframe(ctx, cx, cy, label) {
-    ctx.save();
-    ctx.fillStyle = "rgba(6, 182, 212, 0.8)";
-    ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("⚡ INITIALIZING AI VIDEO STREAM...", cx, cy - 10);
-    ctx.font = "9px -apple-system, BlinkMacSystemFont, monospace";
-    ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
-    ctx.fillText(label || "LOADING HIGH-RESOLUTION ATHLETE MODEL", cx, cy + 12);
-    ctx.restore();
-}
-
-// 1. ATHLETE PUSH-UP VIDEO (INCLINE / STANDARD / KNEE)
-function renderAthletePushup(ctx, t, w, h, floorY, cueEl) {
-    const driveEase = Math.pow(Math.sin(t * Math.PI), 1.8);
-    const dy = driveEase * 18;
-    const rot = -driveEase * 0.032;
-
-    const elbowDeg = Math.round(165 - driveEase * 75);
-    const isPeak = (elbowDeg <= 95);
-
-    if (cueEl) {
-        if (t < 0.45) cueEl.textContent = "⬇️ LOWER TO 90° ELBOWS (INHALE)";
-        else if (t < 0.55) cueEl.textContent = "⏸ 90° OPTIMAL DEPTH HOLD · CORE LOCKED";
-        else cueEl.textContent = "⬆️ PRESS UP EXPLOSIVELY (EXHALE)";
-    }
-
-    const img = getAthleteImage("/static/athlete-pushup.jpg");
-    const imgW = Math.min(340, w - 80);
-    const imgH = imgW * (768 / 1376);
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy + dy, imgW, imgH, rot, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "PUSH-UP ATHLETE MODEL");
-        return;
-    }
-
-    // Skeletal tracking landmarks on the athlete
-    const handX = cx + imgW * 0.22, handY = cy + imgH * 0.26 + dy;
-    const elbowX = cx + imgW * 0.13, elbowY = cy + imgH * 0.05 + dy;
-    const shoulderX = cx + imgW * 0.04, shoulderY = cy - imgH * 0.12 + dy;
-    const hipX = cx - imgW * 0.16, hipY = cy - imgH * 0.02 + dy * 0.6;
-    const kneeX = cx - imgW * 0.32, kneeY = cy + imgH * 0.12 + dy * 0.3;
-    const toeX = cx - imgW * 0.42, toeY = cy + imgH * 0.25;
-
-    // Connect skeleton bones
-    drawCVBone(ctx, handX, handY, elbowX, elbowY, isPeak);
-    drawCVBone(ctx, elbowX, elbowY, shoulderX, shoulderY, isPeak);
-    drawCVBone(ctx, shoulderX, shoulderY, hipX, hipY, isPeak);
-    drawCVBone(ctx, hipX, hipY, kneeX, kneeY, isPeak);
-    drawCVBone(ctx, kneeX, kneeY, toeX, toeY, isPeak);
-
-    // Joint nodes
-    drawCVJoint(ctx, handX, handY, null, isPeak);
-    drawCVJoint(ctx, elbowX, elbowY, `${elbowDeg}°`, isPeak);
-    drawCVJoint(ctx, shoulderX, shoulderY, null, isPeak);
-    drawCVJoint(ctx, hipX, hipY, null, isPeak);
-    drawCVJoint(ctx, kneeX, kneeY, null, isPeak);
-    drawCVJoint(ctx, toeX, toeY, null, isPeak);
-
-    // Elbow protractor angle gauge
-    drawCVDegreeGauge(ctx, elbowX, elbowY, 0.4 * Math.PI, 0.9 * Math.PI, 18, elbowDeg + "°" + (isPeak ? " [OPTIMAL]" : ""), isPeak);
-
-    // Target muscle heatmap: Pectorals & Triceps
-    drawCVMuscleHeatmap(ctx, shoulderX + 10, shoulderY + 16, 26, 16, "PECTORALS & TRICEPS", driveEase);
-}
-
-// 2. ATHLETE SQUAT VIDEO
-function renderAthleteSquat(ctx, t, w, h, floorY, cueEl) {
-    const driveEase = Math.pow(Math.sin(t * Math.PI), 1.8);
-    const dy = driveEase * 22;
-    const scale = 1 + driveEase * 0.03;
-
-    const kneeDeg = Math.round(175 - driveEase * 85);
-    const isParallel = (kneeDeg <= 95);
-
-    if (cueEl) {
-        if (t < 0.45) cueEl.textContent = "⬇️ INHALE: SINK HIPS TO 90° PARALLEL";
-        else if (t < 0.55) cueEl.textContent = "⏸ 90° PARALLEL DEPTH · WEIGHT ON HEELS";
-        else cueEl.textContent = "⬆️ EXHALE: DRIVE UP THROUGH HEELS";
-    }
-
-    const img = getAthleteImage("/static/athlete-squat.jpg");
-    const imgH = Math.min(h - 44, 195);
-    const imgW = imgH;
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy + dy, imgW, imgH, 0, scale);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "SQUAT ATHLETE MODEL");
-        return;
-    }
-
-    // Joint landmarks
-    const headX = cx, headY = cy - imgH * 0.36 + dy;
-    const shoulderX = cx, shoulderY = cy - imgH * 0.22 + dy;
-    const hipX = cx, hipY = cy - imgH * 0.02 + dy * 1.1;
-    const lKneeX = cx - imgW * 0.2, lKneeY = cy + imgH * 0.16 + dy * 0.5;
-    const rKneeX = cx + imgW * 0.2, rKneeY = cy + imgH * 0.16 + dy * 0.5;
-    const lFootX = cx - imgW * 0.24, lFootY = cy + imgH * 0.42;
-    const rFootX = cx + imgW * 0.24, rFootY = cy + imgH * 0.42;
-
-    // Bones
-    drawCVBone(ctx, shoulderX, shoulderY, hipX, hipY, isParallel);
-    drawCVBone(ctx, hipX, hipY, lKneeX, lKneeY, isParallel);
-    drawCVBone(ctx, hipX, hipY, rKneeX, rKneeY, isParallel);
-    drawCVBone(ctx, lKneeX, lKneeY, lFootX, lFootY, isParallel);
-    drawCVBone(ctx, rKneeX, rKneeY, rFootX, rFootY, isParallel);
-
-    // Nodes
-    drawCVJoint(ctx, headX, headY, null, isParallel);
-    drawCVJoint(ctx, shoulderX, shoulderY, null, isParallel);
-    drawCVJoint(ctx, hipX, hipY, null, isParallel);
-    drawCVJoint(ctx, lKneeX, lKneeY, `${kneeDeg}°`, isParallel);
-    drawCVJoint(ctx, rKneeX, rKneeY, `${kneeDeg}°`, isParallel);
-    drawCVJoint(ctx, lFootX, lFootY, null, isParallel);
-    drawCVJoint(ctx, rFootX, rFootY, null, isParallel);
-
-    // Knee protractor gauge
-    drawCVDegreeGauge(ctx, rKneeX, rKneeY, 0.2 * Math.PI, 0.7 * Math.PI, 18, kneeDeg + "°" + (isParallel ? " [PARALLEL]" : ""), isParallel);
-
-    // Muscle Heatmap: Quadriceps & Gluteal activation
-    drawCVMuscleHeatmap(ctx, hipX, hipY + 18, 28, 18, "QUADRICEPS & GLUTES", driveEase);
-}
-
-// 3. ATHLETE JUMPING JACKS VIDEO
-function renderAthleteJumpingJacks(ctx, t, w, h, floorY, cueEl) {
-    const jumpY = -Math.sin(t * Math.PI) * 22;
-    const scaleX = 1 + Math.sin(t * Math.PI) * 0.06;
-    const isApex = (t > 0.4 && t < 0.6);
-
-    if (cueEl) {
-        if (t < 0.5) cueEl.textContent = "⭐ EXPLOSIVE STAR JUMP · ARMS OVERHEAD";
-        else cueEl.textContent = "⚡ SOFT SPRUNG LANDING · CORE ENGAGED";
-    }
-
-    const img = getAthleteImage("/static/athlete-jumping-jacks.jpg");
-    const imgH = Math.min(h - 44, 195);
-    const imgW = imgH;
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    // Ground impact ripple circles on landing
-    if (t > 0.88) {
-        const ripple = (t - 0.88) / 0.12;
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(cx - 35, floorY, 20 * ripple, 6 * ripple, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + 35, floorY, 20 * ripple, 6 * ripple, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(6, 182, 212, ${1 - ripple})`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy + jumpY, imgW * scaleX, imgH, 0, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "CARDIO ATHLETE MODEL");
-        return;
-    }
-
-    // Joint landmarks
-    const headX = cx, headY = cy - imgH * 0.36 + jumpY;
-    const lHandX = cx - imgW * 0.38, lHandY = cy - imgH * 0.38 + jumpY;
-    const rHandX = cx + imgW * 0.38, rHandY = cy - imgH * 0.38 + jumpY;
-    const lFootX = cx - imgW * 0.28, lFootY = cy + imgH * 0.42 + jumpY;
-    const rFootX = cx + imgW * 0.28, rFootY = cy + imgH * 0.42 + jumpY;
-
-    drawCVJoint(ctx, headX, headY, null, isApex);
-    drawCVJoint(ctx, lHandX, lHandY, "MAX", isApex);
-    drawCVJoint(ctx, rHandX, rHandY, "MAX", isApex);
-    drawCVJoint(ctx, lFootX, lFootY, null, isApex);
-    drawCVJoint(ctx, rFootX, rFootY, null, isApex);
-
-    // Heart Rate & Cardio Telemetry
-    ctx.save();
-    ctx.font = "bold 9px -apple-system, BlinkMacSystemFont, monospace";
-    ctx.fillStyle = "#EC4899";
-    ctx.fillText("❤️ 145 BPM · AEROBIC ZONE 3", cx - 65, cy - imgH * 0.46);
-    ctx.restore();
-}
-
-// 4. ATHLETE PLANK VIDEO
-function renderAthletePlank(ctx, t, w, h, floorY, cueEl) {
-    const dy = Math.sin(t * Math.PI * 2) * 2;
-
-    if (cueEl) cueEl.textContent = "🔒 180° RIGID CORE LOCK · DEEP RHYTHMIC BREATHS";
-
-    const img = getAthleteImage("/static/athlete-plank.jpg");
-    const imgW = Math.min(340, w - 80);
-    const imgH = imgW * (768 / 1376);
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy + dy, imgW, imgH, 0, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "PLANK ATHLETE MODEL");
-        return;
-    }
-
-    // 180° Emerald Laser Alignment Line
-    const headX = cx + imgW * 0.35, headY = cy - imgH * 0.08 + dy;
-    const toeX = cx - imgW * 0.42, toeY = cy + imgH * 0.18;
-
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "rgba(16, 185, 129, 0.85)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(toeX, toeY);
-    ctx.lineTo(headX, headY);
-    ctx.stroke();
-    ctx.restore();
-
-    // Key alignment joints
-    drawCVJoint(ctx, headX, headY, "HEAD", true);
-    drawCVJoint(ctx, cx + imgW * 0.18, cy - imgH * 0.02 + dy, null, true);
-    drawCVJoint(ctx, cx - imgW * 0.1, cy + imgH * 0.06 + dy, "CORE 180°", true);
-    drawCVJoint(ctx, toeX, toeY, "FEET", true);
-
-    // Core muscle tension pulse
-    drawCVMuscleHeatmap(ctx, cx - imgW * 0.05, cy + imgH * 0.06 + dy, 32, 14, "ABDOMINALS LOCKED", 0.7);
-}
-
-// 5. ATHLETE CAT-COW VIDEO
-function renderAthleteCatCow(ctx, t, w, h, floorY, cueEl) {
-    const wave = Math.sin(t * Math.PI * 2);
-    const dy = wave * 5;
-    const rot = wave * 0.03;
-
-    if (cueEl) {
-        if (wave >= 0) cueEl.textContent = "🌬️ INHALE: COW POSE · CHEST OPEN & TAILBONE UP";
-        else cueEl.textContent = "💨 EXHALE: CAT POSE · DOME SPINE & TUCK CHIN";
-    }
-
-    const img = getAthleteImage("/static/athlete-cat-cow.jpg");
-    const imgW = Math.min(340, w - 80);
-    const imgH = imgW * (768 / 1376);
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy + dy, imgW, imgH, rot, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "CAT-COW ATHLETE MODEL");
-        return;
-    }
-
-    // 7-segment vertebral curvature nodes along spine
-    const isCow = (wave >= 0);
-    for (let i = 0; i < 7; i++) {
-        const spinePct = (i - 3) / 3;
-        const vx = cx + spinePct * (imgW * 0.22);
-        const vy = cy - imgH * 0.06 + Math.cos(spinePct * Math.PI) * (wave * 8) + dy;
-        drawCVJoint(ctx, vx, vy, i === 3 ? (isCow ? "COW" : "CAT") : null, true);
-    }
-}
-
-// 6. ATHLETE GLUTE BRIDGE VIDEO
-function renderAthleteGluteBridge(ctx, t, w, h, floorY, cueEl) {
-    const driveEase = Math.pow(Math.sin(t * Math.PI), 1.6);
-    const dy = -driveEase * 20;
-    const rot = driveEase * 0.025;
-    const isPeak = (t > 0.45 && t < 0.65);
-
-    if (cueEl) {
-        if (t < 0.45) cueEl.textContent = "⬆️ DRIVE THROUGH HEELS · ELEVATE PELVIS";
-        else if (t < 0.65) cueEl.textContent = "▲ PEAK SQUEEZE: GLUTES & HAMSTRINGS (2s)";
-        else cueEl.textContent = "⬇️ LOWER SMOOTHLY TO MAT";
-    }
-
-    const img = getAthleteImage("/static/athlete-glute-bridge.jpg");
-    const imgW = Math.min(340, w - 80);
-    const imgH = imgW * (768 / 1376);
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy + dy, imgW, imgH, rot, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "GLUTE BRIDGE ATHLETE MODEL");
-        return;
-    }
-
-    const pelvisX = cx - imgW * 0.04, pelvisY = cy + dy;
-    drawCVJoint(ctx, pelvisX, pelvisY, "PELVIS 180°", isPeak);
-    drawCVMuscleHeatmap(ctx, pelvisX, pelvisY + 4, 30, 16, "GLUTEUS MAXIMUS", driveEase);
-}
-
-// 7. ATHLETE CHILD POSE VIDEO
-function renderAthleteChildsPose(ctx, t, w, h, floorY, cueEl) {
-    const breath = Math.sin(t * Math.PI * 2);
-    const scale = 1 + breath * 0.018;
-
-    if (cueEl) cueEl.textContent = "🧘 SINK HIPS TO HEELS · DEEP DIAPHRAGMATIC RELEASE";
-
-    const img = getAthleteImage("/static/athlete-childs-pose.jpg");
-    const imgW = Math.min(340, w - 80);
-    const imgH = imgW * (768 / 1376);
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy, imgW, imgH, 0, scale);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "RESTORATIVE ATHLETE MODEL");
-        return;
-    }
-
-    // Respiratory Decompression Indicators
-    drawCVJoint(ctx, cx + imgW * 0.3, cy + imgH * 0.15, "LATS", true);
-    drawCVJoint(ctx, cx - imgW * 0.25, cy + imgH * 0.12, "LUMBAR", true);
-}
-
-// 8. ATHLETE SURYA NAMASKAR VIDEO
-function renderAthleteSuryaNamaskar(ctx, t, w, h, floorY, cueEl) {
-    const SURYA_STEPS = [
-        "1/12 · Pranamasana (Prayer Pose)",
-        "2/12 · Hastauttanasana (Raised Arms)",
-        "3/12 · Padahastasana (Forward Bend)",
-        "4/12 · Ashwa Sanchalanasana (Lunge)",
-        "5/12 · Dandasana (Plank Stick)",
-        "6/12 · Ashtanga Namaskara (8 Limbs)",
-        "7/12 · Bhujangasana (Cobra)",
-        "8/12 · Adho Mukha Svanasana (Down Dog)",
-        "9/12 · Ashwa Sanchalanasana (Lunge)",
-        "10/12 · Padahastasana (Forward Bend)",
-        "11/12 · Hastauttanasana (Raised Arms)",
-        "12/12 · Pranamasana (Heart Center)"
-    ];
-    const stepIdx = Math.min(11, Math.floor(t * 12));
-    if (cueEl) cueEl.textContent = `☀️ ${SURYA_STEPS[stepIdx]}`;
-
-    const img = getAthleteImage("/static/athlete-surya-namaskar.jpg");
-    const imgH = Math.min(h - 44, 195);
-    const imgW = imgH * (896 / 1200);
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    // Radiant Solar Chakra Aura
-    ctx.save();
-    const auraGrad = ctx.createRadialGradient(cx, cy - 20, 10, cx, cy - 20, imgH * 0.55);
-    auraGrad.addColorStop(0, "rgba(245, 158, 11, 0.22)");
-    auraGrad.addColorStop(0.6, "rgba(245, 158, 11, 0.08)");
-    auraGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
-    ctx.fillStyle = auraGrad;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 20, imgH * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy, imgW, imgH, 0, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "SURYA NAMASKAR ATHLETE MODEL");
-        return;
-    }
-
-    drawCVJoint(ctx, cx, cy - imgH * 0.35, "CHAKRA", true);
-}
-
-// 9. ATHLETE MOBILITY / WARMUP / STRETCHING VIDEO
-function renderAthleteMobility(ctx, t, w, h, floorY, cueEl) {
-    if (cueEl) cueEl.textContent = "🔄 360° ARTICULAR ROTATION · INCREASE FLUID RANGE";
-
-    const img = getAthleteImage("/static/athlete-squat.jpg");
-    const imgH = Math.min(h - 44, 195);
-    const imgW = imgH;
-    const cx = w / 2;
-    const cy = floorY - imgH / 2 - 2;
-
-    const drawn = drawFramedAthleteImage(ctx, img, cx, cy, imgW, imgH, 0, 1);
-    if (!drawn) {
-        drawLoadingAthleteWireframe(ctx, cx, cy, "MOBILITY ATHLETE MODEL");
-        return;
-    }
-
-    // Dynamic 360° Joint Rotation Orbits
-    const orbitAngle = t * Math.PI * 2;
-    const orbRx = 24, orbRy = 14;
-    ctx.save();
-    ctx.strokeStyle = "rgba(6, 182, 212, 0.75)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(cx - imgW * 0.24, cy - imgH * 0.18, orbRx, orbRy, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + imgW * 0.24, cy - imgH * 0.18, orbRx, orbRy, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    drawCVJoint(ctx, cx - imgW * 0.24 + Math.cos(orbitAngle) * orbRx, cy - imgH * 0.18 + Math.sin(orbitAngle) * orbRy, null, true);
-    drawCVJoint(ctx, cx + imgW * 0.24 + Math.cos(orbitAngle + Math.PI) * orbRx, cy - imgH * 0.18 + Math.sin(orbitAngle + Math.PI) * orbRy, null, true);
-    ctx.restore();
-}
-
-// MASTER AI VIDEO RENDER FUNCTION (CALLED EVERY FRAME AT 60FPS)
-function renderAthleteAIVideo(ctx, key, name, t, w, h, cueEl) {
-    ctx.clearRect(0, 0, w, h);
-
-    const floorY = h - 38;
-    drawAIArenaStage(ctx, w, h, floorY);
-
-    const k = (key || "").toLowerCase();
-    const n = (name || "").toLowerCase();
-
-    if (k.includes("pushup") || n.includes("pushup") || n.includes("push-up") || n.includes("push up") || k.includes("incline") || n.includes("incline") || n.includes("chest")) {
-        renderAthletePushup(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("squat") || n.includes("squat") || k.includes("lunge") || n.includes("lunge") || n.includes("quad") || n.includes("leg")) {
-        renderAthleteSquat(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("jumping") || n.includes("jumping") || k.includes("jack") || n.includes("jack") || k.includes("cardio") || n.includes("cardio") || n.includes("skipping") || n.includes("jog")) {
-        renderAthleteJumpingJacks(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("plank") || n.includes("plank") || k.includes("core") || n.includes("core")) {
-        renderAthletePlank(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("cat_cow") || n.includes("cat-cow") || n.includes("spine") || k.includes("spine")) {
-        renderAthleteCatCow(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("glute") || n.includes("glute") || k.includes("bridge") || n.includes("bridge") || n.includes("bird-dog") || n.includes("bird dog")) {
-        renderAthleteGluteBridge(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("child") || n.includes("child") || n.includes("hip opener") || n.includes("rest")) {
-        renderAthleteChildsPose(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("surya") || n.includes("surya") || n.includes("salutation") || n.includes("sun")) {
-        renderAthleteSuryaNamaskar(ctx, t, w, h, floorY, cueEl);
-    } else if (k.includes("stretch") || n.includes("stretch") || n.includes("release") || n.includes("mobility")) {
-        renderAthleteChildsPose(ctx, t, w, h, floorY, cueEl);
-    } else {
-        renderAthleteMobility(ctx, t, w, h, floorY, cueEl);
-    }
-
-    drawCVTelemetryHeader(ctx, w, h, name);
-}
-
 
 /* =====================================================
    POPUP EXERCISE MODE & SEQUENTIAL STEP PROGRESSION
@@ -4631,34 +4426,39 @@ function renderPopupExerciseStep() {
     if (badgeEl) badgeEl.textContent = `⚡ ${ordinal.toUpperCase()} EXERCISE · ACTIVE`;
     if (timingEl) timingEl.textContent = `${curEx.duration} · ${curEx.reps}`;
 
-    // Render real AI-generated exercise MP4 video (NEVER static image!) inside #popupDiagramBox
+// Render real AI Video if generated on disk; otherwise run clean Articulated Step-by-Step Animator
     if (diagramEl) {
         diagramEl.classList.remove("hidden");
-        const videoUrl = getExerciseVideoUrl(curEx.key, curEx.name, curEx.video_mp4);
-        const initialCue = getExerciseInitialCue(curEx.key, curEx.name);
-        diagramEl.innerHTML = `
-            <div class="popup-ai-video-box">
-                <video id="popupStepVideoPlayer" class="exercise-demo-video"
-                    src="${videoUrl}" autoplay loop muted playsinline preload="auto"></video>
-                <div class="photo-badges-overlay">
-                    <span class="photo-badge-cue">${escapeHTML(initialCue)}</span>
-                    <span class="photo-badge-status">AI VIDEO DEMO</span>
-                </div>
-                <div class="popup-video-controls-strip">
-                    <span class="popup-video-mode-tag">🎬 ${escapeHTML((curEx.name || "EXERCISE").toUpperCase())}</span>
-                    <div class="move-video-controls">
-                        <button type="button" class="move-speed-btn" onclick="setPopupVideoSpeed(0.5, this)">0.5x</button>
-                        <button type="button" class="move-speed-btn active" onclick="setPopupVideoSpeed(1.0, this)">1.0x</button>
-                        <button type="button" class="move-speed-btn" onclick="setPopupVideoSpeed(1.5, this)">1.5x</button>
-                        <button type="button" class="move-speed-btn" id="popupVideoPlayBtn" onclick="togglePopupVideoPlayback()">⏸</button>
+        if (curEx.has_real_video) {
+            stopCartoonVideoPlayer();
+            const videoUrl = getExerciseVideoUrl(curEx.key, curEx.name, curEx.video_mp4);
+            const initialCue = getExerciseInitialCue(curEx.key, curEx.name);
+            diagramEl.innerHTML = `
+                <div class="popup-ai-video-box">
+                    <video id="popupStepVideoPlayer" class="exercise-demo-video"
+                        src="${videoUrl}" autoplay loop muted playsinline preload="auto"></video>
+                    <div class="photo-badges-overlay">
+                        <span class="photo-badge-cue">${escapeHTML(initialCue)}</span>
+                        <span class="photo-badge-status">AI VIDEO DEMO</span>
+                    </div>
+                    <div class="popup-video-controls-strip">
+                        <span class="popup-video-mode-tag">🎬 ${escapeHTML((curEx.name || "EXERCISE").toUpperCase())}</span>
+                        <div class="move-video-controls">
+                            <button type="button" class="move-speed-btn" onclick="setPopupVideoSpeed(0.5, this)">0.5x</button>
+                            <button type="button" class="move-speed-btn active" onclick="setPopupVideoSpeed(1.0, this)">1.0x</button>
+                            <button type="button" class="move-speed-btn" onclick="setPopupVideoSpeed(1.5, this)">1.5x</button>
+                            <button type="button" class="move-speed-btn" id="popupVideoPlayBtn" onclick="togglePopupVideoPlayback()">⏸</button>
+                        </div>
                     </div>
                 </div>
-            </div>
-        `;
-        const stepVid = document.getElementById("popupStepVideoPlayer");
-        if (stepVid) {
-            stepVid.onerror = () => mountCartoonVideoPlayer(diagramEl, curEx.key, curEx.name);
-            stepVid.play().catch(() => {});
+            `;
+            const stepVid = document.getElementById("popupStepVideoPlayer");
+            if (stepVid) {
+                stepVid.onerror = () => mountCartoonVideoPlayer(diagramEl, curEx.key, curEx.name);
+                stepVid.play().catch(() => {});
+            }
+        } else {
+            mountCartoonVideoPlayer(diagramEl, curEx.key, curEx.name);
         }
     }
 

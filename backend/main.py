@@ -24,6 +24,8 @@ from services.video_generator import (
     EXERCISE_VIDEO_SPECS,
     normalize_exercise_key,
     generate_exercise_video,
+    has_real_exercise_video,
+    get_configured_video_provider,
 )
 
 from database.database import (
@@ -1846,6 +1848,7 @@ def _build_ai_routine_exercises(
                 "routine_reason": str(item.get("routine_reason") or "Tailored to your daily schedule window."),
                 "instructions": [str(s) for s in instr[:4]],
                 "video_mp4": f"/static/videos/{spec['file']}",
+                "has_real_video": has_real_exercise_video(norm_key),
                 "poster": f"/static/{spec['image']}",
             })
 
@@ -1865,12 +1868,15 @@ def _build_ai_routine_exercises(
 
 @app.get("/exercise/video/{exercise_key}")
 def stream_or_generate_exercise_video(exercise_key: str):
-    """Returns playable H.264 MP4 workout demo generated from the character image."""
+    """Returns playable AI-generated H.264 MP4 workout video when available or generated via Veo/Runway/Kling."""
     clean_key = exercise_key.replace(".mp4", "").replace("-", "_")
     norm_key = normalize_exercise_key(clean_key)
     video_path = generate_exercise_video(norm_key)
     if not video_path or not video_path.exists():
-        raise HTTPException(status_code=404, detail="Exercise video unavailable")
+        raise HTTPException(
+            status_code=404,
+            detail="Real AI video requires GEMINI_API_KEY (Veo), RUNWAY_API_KEY, or FAL_KEY in .env"
+        )
     return FileResponse(str(video_path), media_type="video/mp4")
 
 
@@ -2010,6 +2016,7 @@ def get_exercise_recommendation(
                 "routine_reason": f"Matches your {free_start}–{free_end} workout slot & daily routine.",
                 "instructions": list(spec["cues"]),
                 "video_mp4": f"/static/videos/{spec['file']}",
+                "has_real_video": has_real_exercise_video(k),
                 "poster": f"/static/{spec['image']}",
             })
 
@@ -2058,6 +2065,7 @@ def get_exercise_recommendation(
             "full_free_window": f"{free_start} – {free_end}",
             "routine_summary": schedule_summary,
             "ai_generated": ai_generated,
+            "video_provider_configured": bool(get_configured_video_provider()),
             "description": desc,
             "daily_calories": round(daily_calories),
             "steps_walked": steps,

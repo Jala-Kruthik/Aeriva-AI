@@ -1,123 +1,115 @@
 """
-AERIVA AI — Kinematic Exercise Video Generator
-Synthesizes real looping H.264 MP4 workout demonstration videos directly
-from the AERIVA athlete posture character images using Pillow + FFmpeg.
+AERIVA AI — Real Image-to-Video Exercise Generator
+Uses each exercise's athlete character image (athlete-*.jpg) with real
+Image-to-Video generative AI models:
+  - Google Veo (GEMINI_API_KEY or AERIVA_VIDEO_API_KEY)
+  - Runway Gen-3 / Gen-4 (RUNWAY_API_KEY or AERIVA_VIDEO_API_KEY)
+  - Fal.ai / Kling (FAL_KEY or AERIVA_VIDEO_API_KEY)
+Never synthesizes fake shaking-photo clips.
 """
 
 from __future__ import annotations
 
-import math
-import shutil
-import subprocess
+import base64
+import os
+import time
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+import requests
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 VIDEOS_DIR = FRONTEND_DIR / "videos"
 
-# Normalized exercise profiles: (mp4_filename, source_image_filename, display_title, target_muscles, motion_mode, phases, joints)
 EXERCISE_VIDEO_SPECS: Dict[str, dict] = {
     "pushup": {
         "file": "pushup.mp4",
         "image": "athlete-pushup.jpg",
         "title": "INCLINE / KNEE PUSH-UPS",
         "muscles": "CHEST • TRICEPS • CORE",
-        "mode": "pushup",
         "cues": ("PLANK READY · BRACE CORE", "LOWER CHEST TO 90°", "HOLD 90° · ELBOWS 45°", "PRESS UP & EXHALE"),
-        "joints": [(0.27, 0.44), (0.43, 0.56), (0.58, 0.68), (0.76, 0.62)],
+        "ai_prompt": "Animate this exact athletic trainer character performing smooth step-by-step push-ups in the same gym studio: lower chest steadily until elbows reach 90 degrees, pause briefly, press back up to full arm extension, stable camera, natural full-body joint articulation, seamless loop.",
     },
     "squat": {
         "file": "squat.mp4",
         "image": "athlete-squat.jpg",
         "title": "BODYWEIGHT SQUATS TO REACH",
         "muscles": "QUADS • GLUTES • SHOULDERS",
-        "mode": "squat",
         "cues": ("STAND TALL · CHEST UP", "HINGE HIPS & DESCEND", "90° PARALLEL HOLD", "DRIVE HEELS · REACH UP"),
-        "joints": [(0.48, 0.24), (0.46, 0.50), (0.52, 0.68), (0.49, 0.85)],
+        "ai_prompt": "Animate this exact athletic trainer character performing smooth step-by-step bodyweight squats in the same gym: hinge hips back, bend knees down to 90 degrees parallel thighs with knees tracking toes, then stand tall reaching arms overhead, steady camera, seamless loop.",
     },
     "plank": {
         "file": "plank.mp4",
         "image": "athlete-plank.jpg",
         "title": "FOREARM PLANK HOLD",
         "muscles": "DEEP CORE • SHOULDERS",
-        "mode": "plank",
         "cues": ("ALIGN HEAD TO HEELS", "BRACE ABS · SQUEEZE GLUTES", "STEADY NASAL BREATHING", "HOLD NEUTRAL SPINE"),
-        "joints": [(0.26, 0.50), (0.45, 0.47), (0.64, 0.50), (0.81, 0.58)],
+        "ai_prompt": "Animate this exact athletic trainer holding a strict forearm plank with subtle realistic diaphragmatic breathing, core engagement, and slight shoulder stabilization micro-motion, steady camera, seamless loop.",
     },
     "jumping_jacks": {
         "file": "jumping-jacks.mp4",
         "image": "athlete-jumping-jacks.jpg",
         "title": "JUMPING JACKS CARDIO",
         "muscles": "FULL BODY • CARDIO",
-        "mode": "jump",
-        "cues": ("LIGHT ON BALLS OF FEET", "EXPLODE UP · ARMS WIDE", "FULL OVERHEAD CLAP", "SOFT KNEE LANDING"),
-        "joints": [(0.50, 0.21), (0.37, 0.34), (0.63, 0.34), (0.44, 0.69), (0.56, 0.69)],
+        "cues": ("FEET TOGETHER · ARMS DOWN", "JUMP WIDE · SWEEP ARMS UP", "CLAP OVERHEAD PEAK", "LAND SOFTLY · RETURN"),
+        "ai_prompt": "Animate this exact athletic trainer character performing full rhythmic jumping jacks step by step: start feet together arms down, jump legs wide while sweeping both arms overhead cleanly, then jump back smoothly with knees soft, steady wide framing showing head to toes, seamless loop.",
     },
     "cat_cow": {
         "file": "cat-cow.mp4",
         "image": "athlete-cat-cow.jpg",
         "title": "CAT-COW SPINAL FLOW",
         "muscles": "SPINE • LOWER BACK • CORE",
-        "mode": "wave",
         "cues": ("TABLETOP NEUTRAL", "INHALE · ARCH COW POSE", "OPEN CHEST & TAILBONE", "EXHALE · ROUND CAT SPINE"),
-        "joints": [(0.30, 0.44), (0.48, 0.49), (0.66, 0.48), (0.34, 0.72)],
+        "ai_prompt": "Animate this exact trainer on a yoga mat performing slow controlled cat-cow spinal flexion and extension step by step: inhale dipping belly and lifting chest/head into cow pose, exhale rounding spine high and tucking chin into cat pose, steady side camera, seamless loop.",
     },
     "glute_bridge": {
         "file": "glute-bridge.mp4",
         "image": "athlete-glute-bridge.jpg",
         "title": "GLUTE BRIDGE & CORE",
         "muscles": "GLUTES • HAMSTRINGS",
-        "mode": "bridge",
         "cues": ("FEET FLAT · KNEES BENT", "DRIVE HIPS UPWARD", "SQUEEZE GLUTES · 2S HOLD", "LOWER WITH CONTROL"),
-        "joints": [(0.28, 0.69), (0.49, 0.52), (0.66, 0.49), (0.76, 0.73)],
+        "ai_prompt": "Animate this exact trainer lying supine on a yoga mat performing glute bridges step by step: drive through heels lifting hips smoothly into a straight knee-to-shoulder bridge, hold 2 seconds at the top, lower hips slowly to mat, steady side camera, seamless loop.",
     },
     "childs_pose": {
         "file": "childs-pose.mp4",
         "image": "athlete-childs-pose.jpg",
         "title": "CHILD'S POSE HIP OPENER",
         "muscles": "HIPS • LUMBAR • LATS",
-        "mode": "breathe",
         "cues": ("SINK HIPS TO HEELS", "EXTEND ARMS FORWARD", "DEEP BELLY INHALE", "RELEASE LOWER BACK"),
-        "joints": [(0.28, 0.72), (0.47, 0.60), (0.66, 0.64)],
+        "ai_prompt": "Animate this exact trainer in child's pose gently sinking hips back onto heels, walking fingertips slightly forward, and breathing deeply into ribcage expansion, serene steady camera, seamless loop.",
     },
     "surya_namaskar": {
         "file": "surya-namaskar.mp4",
         "image": "athlete-surya-namaskar.jpg",
         "title": "SURYA NAMASKAR FLOW",
         "muscles": "FULL BODY MOBILITY",
-        "mode": "flow",
         "cues": ("INHALE · REACH HIGH", "EXHALE · FORWARD FOLD", "COBRA & DOWNWARD DOG", "RETURN TO HEART CENTER"),
-        "joints": [(0.50, 0.25), (0.49, 0.46), (0.50, 0.68), (0.48, 0.85)],
+        "ai_prompt": "Animate this exact trainer flowing smoothly through Sun Salutation yoga postures step by step: prayer pose, overhead reach, forward fold, plank, cobra upward stretch, downward facing dog, and return, steady camera, seamless loop.",
     },
     "warmup": {
         "file": "warmup.mp4",
         "image": "athlete-squat.jpg",
         "title": "DYNAMIC WARMUP & TWISTS",
         "muscles": "SHOULDERS • SPINE • HIPS",
-        "mode": "sway",
         "cues": ("BRISK ARM SWINGS", "ROTATE TORSO GENTLY", "OPEN CHEST & RIB CAGE", "WARM JOINTS STEADILY"),
-        "joints": [(0.49, 0.24), (0.37, 0.37), (0.61, 0.37), (0.49, 0.66)],
+        "ai_prompt": "Animate this exact trainer performing a brisk standing dynamic warmup with controlled arm circles, shoulder rolls, and torso rotations step by step, steady full-body framing, seamless loop.",
     },
     "walk_jog": {
         "file": "walk-jog.mp4",
         "image": "athlete-jumping-jacks.jpg",
         "title": "BRISK WALK-JOG INTERVALS",
         "muscles": "CARDIO • CALVES • STAMINA",
-        "mode": "jump",
         "cues": ("UPRIGHT POSTURE", "DRIVE KNEES IN CADENCE", "LAND SOFTLY MIDFOOT", "STEADY RHYTHMIC BREATH"),
-        "joints": [(0.50, 0.23), (0.41, 0.43), (0.59, 0.43), (0.45, 0.74), (0.55, 0.74)],
+        "ai_prompt": "Animate this exact trainer jogging lightly in place with natural alternating high-knee stride and synchronized arm swings step by step, steady full-body framing, seamless loop.",
     },
     "stretching": {
         "file": "stretching.mp4",
         "image": "athlete-childs-pose.jpg",
         "title": "FULL BODY RECOVERY STRETCH",
         "muscles": "POSTERIOR CHAIN • LATS",
-        "mode": "breathe",
         "cues": ("RELAX SHOULDERS DOWN", "DEEP DIAPHRAGM INHALE", "LENGTHEN SPINE GENTLY", "EXHALE TENSION AWAY"),
-        "joints": [(0.31, 0.69), (0.50, 0.58), (0.68, 0.62)],
+        "ai_prompt": "Animate this exact trainer performing gentle full-body cool-down stretches with overhead elongation and calm deep breathing, steady camera, seamless loop.",
     },
 }
 
@@ -169,212 +161,161 @@ def normalize_exercise_key(raw_key: str, title: str = "") -> str:
     return "squat"
 
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    for path in (
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if Path(path).exists():
-            try:
-                return ImageFont.truetype(path, size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
+def has_real_exercise_video(raw_key: str, title: str = "") -> bool:
+    key = normalize_exercise_key(raw_key, title)
+    path = VIDEOS_DIR / EXERCISE_VIDEO_SPECS[key]["file"]
+    return path.exists() and path.stat().st_size > 20_000
 
 
-def _cover_fit(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
-    src_w, src_h = img.size
-    scale = max(target_w / src_w, target_h / src_h)
-    nw, nh = int(round(src_w * scale)), int(round(src_h * scale))
-    resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
-    left = max(0, (nw - target_w) // 2)
-    top = max(0, (nh - target_h) // 2)
-    return resized.crop((left, top, left + target_w, top + target_h))
+def get_configured_video_provider() -> tuple[str, str] | None:
+    """Returns (provider_name, api_key) if a true Image-to-Video AI key is configured."""
+    explicit_provider = os.getenv("AERIVA_VIDEO_PROVIDER", "").strip().lower()
+    explicit_key = os.getenv("AERIVA_VIDEO_API_KEY", "").strip()
+    if explicit_key:
+        return (explicit_provider or "runway", explicit_key)
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if gemini_key:
+        return ("veo", gemini_key)
+    runway_key = os.getenv("RUNWAY_API_KEY", "").strip()
+    if runway_key:
+        return ("runway", runway_key)
+    fal_key = os.getenv("FAL_KEY", "").strip()
+    if fal_key:
+        return ("kling", fal_key)
+    return None
 
 
-def _kinematic_transform(
-    mode: str, p: float, stage_w: int, stage_h: int
-) -> Tuple[float, float, float, float, float, int]:
-    """
-    Returns (dx, dy, scale_x, scale_y, angle_deg, cue_index) for normalized loop phase p in [0, 1).
-    2 reps per 4.8s video loop (cycle_t in [0, 1) per rep).
-    """
-    rep_p = (p * 2.0) % 1.0
-    # Smooth eccentric -> brief isometric hold -> concentric curve
-    if rep_p < 0.40:
-        depth = 0.5 * (1 - math.cos(math.pi * (rep_p / 0.40)))
-        cue_idx = 1 if depth > 0.25 else 0
-    elif rep_p < 0.58:
-        depth = 1.0
-        cue_idx = 2
-    else:
-        depth = 0.5 * (1 + math.cos(math.pi * ((rep_p - 0.58) / 0.42)))
-        cue_idx = 3 if depth > 0.15 else 0
+def _generate_with_runway(api_key: str, img_path: Path, prompt: str, out_path: Path) -> bool:
+    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "X-Runway-Version": "2024-11-06",
+    }
+    resp = requests.post(
+        "https://api.dev.runwayml.com/v1/image_to_video",
+        headers=headers,
+        json={
+            "promptImage": f"data:image/jpeg;base64,{img_b64}",
+            "promptText": prompt,
+            "model": "gen4_turbo",
+            "duration": 5,
+            "ratio": "1280:720",
+        },
+        timeout=30,
+    )
+    resp.raise_for_status()
+    task_id = resp.json().get("id")
+    if not task_id:
+        return False
+    for _ in range(90):
+        time.sleep(4)
+        st = requests.get(f"https://api.dev.runwayml.com/v1/tasks/{task_id}", headers=headers, timeout=15).json()
+        if st.get("status") == "SUCCEEDED" and st.get("output"):
+            out_path.write_bytes(requests.get(st["output"][0], timeout=60).content)
+            return True
+        if st.get("status") in ("FAILED", "CANCELLED"):
+            return False
+    return False
 
-    if mode == "squat":
-        return 0.0, depth * 28.0, 1.0 + depth * 0.055, 1.0 - depth * 0.11, depth * -1.4, cue_idx
-    if mode == "pushup":
-        return depth * 5.0, depth * 22.0, 1.0 + depth * 0.03, 1.0 - depth * 0.06, depth * 2.2, cue_idx
-    if mode == "jump":
-        bounce = abs(math.sin(rep_p * math.pi * 2.0))
-        sway = math.sin(rep_p * math.pi * 2.0) * 7.0
-        return sway, -bounce * 22.0, 1.0 + bounce * 0.06, 1.0 + bounce * 0.05, sway * 0.35, cue_idx
-    if mode == "plank":
-        breath = math.sin(rep_p * math.pi * 2.0)
-        return 0.0, breath * 3.5, 1.0 + breath * 0.015, 1.0 - breath * 0.015, 0.0, int(rep_p * 4) % 4
-    if mode == "wave":
-        w = math.sin(rep_p * math.pi * 2.0)
-        return w * 4.0, w * 9.0, 1.0, 1.0 - w * 0.045, w * 2.4, int(rep_p * 4) % 4
-    if mode == "bridge":
-        return 0.0, -depth * 20.0, 1.0, 1.0 + depth * 0.045, depth * -2.2, cue_idx
-    if mode == "flow":
-        return math.sin(rep_p * math.pi * 2.0) * 6.0, -depth * 14.0, 1.0 + depth * 0.03, 1.0 - depth * 0.03, math.sin(rep_p * math.pi * 2.0) * 2.0, cue_idx
-    if mode == "sway":
-        s = math.sin(rep_p * math.pi * 2.0)
-        return s * 14.0, -abs(s) * 9.0, 1.0 + abs(s) * 0.03, 1.0, s * 3.2, int(rep_p * 4) % 4
-    # breathe / childs_pose / stretching
-    b = 0.5 * (1 - math.cos(rep_p * math.pi * 2.0))
-    return 0.0, b * 6.0, 1.0 + b * 0.035, 1.0 - b * 0.025, 0.0, int(rep_p * 4) % 4
+
+def _generate_with_veo(api_key: str, img_path: Path, prompt: str, out_path: Path) -> bool:
+    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    resp = requests.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/veo-2.0-generate-001:predictLongRunning",
+        headers=headers,
+        json={
+            "instances": [{
+                "prompt": prompt,
+                "image": {"bytesBase64Encoded": img_b64, "mimeType": "image/jpeg"},
+            }],
+            "parameters": {"aspectRatio": "16:9", "durationSeconds": 6},
+        },
+        timeout=30,
+    )
+    resp.raise_for_status()
+    op_name = resp.json().get("name")
+    if not op_name:
+        return False
+    for _ in range(90):
+        time.sleep(5)
+        st = requests.get(f"https://generativelanguage.googleapis.com/v1beta/{op_name}", headers=headers, timeout=15).json()
+        if st.get("done"):
+            samples = st.get("response", {}).get("generateVideoResponse", {}).get("generatedSamples", [])
+            if samples:
+                uri = samples[0].get("video", {}).get("uri")
+                if uri:
+                    vid_resp = requests.get(uri, headers={"x-goog-api-key": api_key}, timeout=90)
+                    vid_resp.raise_for_status()
+                    out_path.write_bytes(vid_resp.content)
+                    return True
+            return False
+    return False
+
+
+def _generate_with_kling_fal(api_key: str, img_path: Path, prompt: str, out_path: Path) -> bool:
+    img_b64 = base64.b64encode(img_path.read_bytes()).decode()
+    headers = {"Authorization": f"Key {api_key}", "Content-Type": "application/json"}
+    resp = requests.post(
+        "https://queue.fal.run/fal-ai/kling-video/v1.6/standard/image-to-video",
+        headers=headers,
+        json={
+            "prompt": prompt,
+            "image_url": f"data:image/jpeg;base64,{img_b64}",
+            "duration": "5",
+            "aspect_ratio": "16:9",
+        },
+        timeout=30,
+    )
+    resp.raise_for_status()
+    status_url = resp.json().get("status_url")
+    if not status_url:
+        return False
+    for _ in range(90):
+        time.sleep(4)
+        st = requests.get(status_url, headers=headers, timeout=15).json()
+        if st.get("status") == "COMPLETED":
+            result_url = st.get("response_url")
+            res = requests.get(result_url, headers=headers, timeout=20).json() if result_url else st
+            vid_url = (res.get("video") or {}).get("url")
+            if vid_url:
+                out_path.write_bytes(requests.get(vid_url, timeout=90).content)
+                return True
+            return False
+        if st.get("status") in ("FAILED", "CANCELLED"):
+            return False
+    return False
 
 
 def generate_exercise_video(raw_key: str, force: bool = False) -> Path | None:
     """
-    Generates a real looping H.264 MP4 video from the exercise's character image.
-    Returns Path to the generated .mp4 file.
+    Returns an existing real AI-generated .mp4 clip, or calls a configured
+    Image-to-Video provider (Veo / Runway / Kling) using that exercise's athlete image.
+    Returns None if no Video AI provider key is configured.
     """
     key = normalize_exercise_key(raw_key)
     spec = EXERCISE_VIDEO_SPECS[key]
     out_path = VIDEOS_DIR / spec["file"]
-    if out_path.exists() and out_path.stat().st_size > 10_000 and not force:
+    if out_path.exists() and out_path.stat().st_size > 20_000 and not force:
         return out_path
 
+    cfg = get_configured_video_provider()
+    if not cfg:
+        return None
+
+    provider, api_key = cfg
     img_path = FRONTEND_DIR / spec["image"]
     if not img_path.exists():
-        img_path = FRONTEND_DIR / "athlete-squat.jpg"
-    if not img_path.exists():
         return None
-
-    ffmpeg_bin = shutil.which("ffmpeg")
-    if not ffmpeg_bin:
-        return None
-
     VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
 
-    width, height = 640, 384
-    fps = 24
-    duration_sec = 4.8
-    total_frames = int(fps * duration_sec)
+    ok = False
+    if provider == "veo":
+        ok = _generate_with_veo(api_key, img_path, spec["ai_prompt"], out_path)
+    elif provider == "kling":
+        ok = _generate_with_kling_fal(api_key, img_path, spec["ai_prompt"], out_path)
+    else:
+        ok = _generate_with_runway(api_key, img_path, spec["ai_prompt"], out_path)
 
-    base_img = Image.open(img_path).convert("RGB")
-    # Oversample slightly so motion translations never show empty borders
-    canvas_base = _cover_fit(base_img, int(width * 1.12), int(height * 1.12))
-    canvas_base = ImageEnhance.Contrast(canvas_base).enhance(1.06)
-
-    font_sm = _load_font(12)
-    font_xs = _load_font(10)
-
-    tmp_dir = VIDEOS_DIR / f".tmp_{key}"
-    if tmp_dir.exists():
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-
-    try:
-        for idx in range(total_frames):
-            p = idx / total_frames
-            dx, dy, sx, sy, angle, cue_idx = _kinematic_transform(spec["mode"], p, width, height)
-
-            # Scale and rotate athlete image cleanly
-            tw = max(width, int(round(canvas_base.width * sx)))
-            th = max(height, int(round(canvas_base.height * sy)))
-            warped = canvas_base.resize((tw, th), Image.Resampling.BILINEAR)
-            if abs(angle) > 0.05:
-                warped = warped.rotate(angle, resample=Image.Resampling.BILINEAR)
-
-            cx = (warped.width - width) // 2 - int(round(dx))
-            cy = (warped.height - height) // 2 - int(round(dy))
-            cx = max(0, min(warped.width - width, cx))
-            cy = max(0, min(warped.height - height, cy))
-            frame = warped.crop((cx, cy, cx + width, cy + height)).convert("RGBA")
-
-            overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-            draw = ImageDraw.Draw(overlay)
-
-            # Subtle top & bottom arena HUD bars for crystal-clear readability
-            draw.rectangle([0, 0, width, 44], fill=(11, 11, 15, 175))
-            draw.rectangle([0, height - 42, width, height], fill=(11, 11, 15, 200))
-
-            # Animated biomechanical tracking skeleton & pulsing joint rings synced with motion
-            shifted_joints = []
-            for jx, jy in spec["joints"]:
-                px = int(jx * width + dx * 0.9)
-                py = int(jy * height + dy * 0.9)
-                shifted_joints.append((px, py))
-
-            for j_i in range(len(shifted_joints) - 1):
-                x1, y1 = shifted_joints[j_i]
-                x2, y2 = shifted_joints[j_i + 1]
-                draw.line([x1, y1, x2, y2], fill=(198, 255, 0, 175), width=3)
-
-            pulse_r = 8 + int(3 * abs(math.sin(p * math.pi * 4)))
-            for px, py in shifted_joints:
-                draw.ellipse([px - pulse_r, py - pulse_r, px + pulse_r, py + pulse_r], outline=(0, 209, 160, 200), width=2)
-                draw.ellipse([px - 4, py - 4, px + 4, py + 4], fill=(198, 255, 0, 240))
-
-            # Top Left: Active Phase Cue Pill
-            cue_text = spec["cues"][cue_idx % len(spec["cues"])]
-            pill_color = (255, 77, 46, 235) if cue_idx == 2 else (198, 255, 0, 235)
-            pill_txt_color = (255, 255, 255, 255) if cue_idx == 2 else (11, 11, 15, 255)
-            draw.rounded_rectangle([12, 9, 250, 35], radius=13, fill=pill_color, outline=(11, 11, 15, 255), width=2)
-            draw.text((22, 15), cue_text[:28], fill=pill_txt_color, font=font_sm)
-
-            # Top Right: Rep counter & AI Video Demo badge
-            rep_num = 1 if p < 0.5 else 2
-            right_label = f"AI DEMO · REP {rep_num}/2"
-            draw.rounded_rectangle([width - 166, 9, width - 12, 35], radius=13, fill=(0, 209, 160, 235), outline=(11, 11, 15, 255), width=2)
-            draw.text((width - 154, 15), right_label, fill=(11, 11, 15, 255), font=font_sm)
-
-            # Bottom Bar: Exercise Title, Muscle Target & Live Cadence Progress
-            draw.text((14, height - 35), f"{spec['title']}  •  {spec['muscles']}", fill=(244, 241, 234, 255), font=font_xs)
-            bar_x1, bar_y1, bar_x2, bar_y2 = 14, height - 16, width - 14, height - 8
-            draw.rounded_rectangle([bar_x1, bar_y1, bar_x2, bar_y2], radius=4, fill=(51, 65, 85, 220))
-            fill_w = max(8, int((bar_x2 - bar_x1) * p))
-            draw.rounded_rectangle([bar_x1, bar_y1, bar_x1 + fill_w, bar_y2], radius=4, fill=(198, 255, 0, 255))
-
-            composed = Image.alpha_composite(frame, overlay).convert("RGB")
-            composed.save(tmp_dir / f"frame_{idx:04d}.png", format="PNG")
-
-        cmd = [
-            ffmpeg_bin,
-            "-y",
-            "-framerate", str(fps),
-            "-i", str(tmp_dir / "frame_%04d.png"),
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-profile:v", "baseline",
-            "-level", "3.0",
-            "-crf", "24",
-            "-preset", "fast",
-            "-movflags", "+faststart",
-            str(out_path),
-        ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return out_path
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-
-
-def generate_all_exercise_videos(force: bool = False) -> Dict[str, str]:
-    results = {}
-    for key in EXERCISE_VIDEO_SPECS:
-        p = generate_exercise_video(key, force=force)
-        if p and p.exists():
-            results[key] = f"/static/videos/{p.name}"
-    return results
-
-
-if __name__ == "__main__":
-    generated = generate_all_exercise_videos(force=True)
-    print(f"Generated {len(generated)} AI exercise videos:")
-    for k, url in generated.items():
-        print(f"  - {k}: {url}")
+    return out_path if (ok and out_path.exists()) else None
