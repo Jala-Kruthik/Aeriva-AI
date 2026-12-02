@@ -807,6 +807,23 @@ def get_current_user(authorization: str | None):
                 .filter(User.email == norm_email)
                 .first()
             )
+            # If Render ephemeral storage wiped DB between deploys, restore verified device/JWT account cleanly
+            if not user and norm_email.endswith("@device.aeriva.local"):
+                import secrets
+                user = User(
+                    name=name or "Device Athlete",
+                    email=norm_email,
+                    password=hash_password(secrets.token_urlsafe(32)),
+                    onboarding_completed=True,
+                    age=22,
+                    height=175.0,
+                    weight=68.0,
+                    health_goal="Maintain & Build Strength"
+                )
+                db.add(user)
+                db.commit()
+                db.refresh(user)
+                save_user_to_backup(user)
 
         if not user:
             raise HTTPException(

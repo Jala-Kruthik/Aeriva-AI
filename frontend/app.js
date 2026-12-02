@@ -54,12 +54,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     restoreBrandLogo();
 
-    if (authToken) {
+    if (authToken && authToken !== "null" && authToken !== "undefined") {
         try {
             await loadDashboard();
         } catch (error) {
             console.error("Dashboard initial load:", error);
-            // Persistent session recovery: Restore from cached profile if present
+            // If loadDashboard explicitly logged user out due to invalid/expired token, stay on authScreen
+            if (!authToken) {
+                showLogin();
+                return;
+            }
+            // Persistent offline fallback only while backend is waking up AND token is a device session
             const cachedUserStr = localStorage.getItem("aeriva_user");
             if (cachedUserStr) {
                 try {
@@ -91,10 +96,55 @@ document.addEventListener("DOMContentLoaded", async () => {
             }, 2500);
         }
     } else {
+        authToken = null;
+        localStorage.removeItem("aeriva_token");
         showLogin();
     }
 
 });
+
+/**
+ * Ensures `authToken` is a real backend JWT (upgrading `device_local_...` tokens
+ * whenever the backend is reachable, or refreshing expired device tokens).
+ */
+async function ensureValidAuthToken(forceRefresh = false) {
+    if (authToken === "null" || authToken === "undefined") {
+        authToken = null;
+        localStorage.removeItem("aeriva_token");
+    }
+
+    const isLocalDeviceToken = authToken && authToken.startsWith("device_local_");
+    const isDeviceAccount = localStorage.getItem("aeriva_is_device_account") === "true" || isLocalDeviceToken;
+    const deviceId = localStorage.getItem("aeriva_device_id");
+
+    if ((!authToken || isLocalDeviceToken || forceRefresh) && (isDeviceAccount || deviceId)) {
+        const finalDeviceId = deviceId || (isLocalDeviceToken ? authToken.replace("device_local_", "") : ("dev_" + Math.random().toString(36).substring(2, 10) + Date.now().toString(36)));
+        const deviceName = localStorage.getItem("aeriva_device_name") || (currentUser && currentUser.name) || "Device Athlete";
+        try {
+            const res = await fetch(`${API}/auth/device`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ device_id: finalDeviceId, name: deviceName })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.access_token) {
+                    authToken = data.access_token;
+                    currentUser = data.user || currentUser;
+                    localStorage.setItem("aeriva_token", authToken);
+                    if (currentUser) localStorage.setItem("aeriva_user", JSON.stringify(currentUser));
+                    localStorage.setItem("aeriva_device_id", data.device_id || finalDeviceId);
+                    localStorage.setItem("aeriva_is_device_account", "true");
+                    return authToken;
+                }
+            }
+        } catch (err) {
+            console.warn("Device token refresh attempt failed:", err);
+        }
+    }
+
+    return authToken;
+}
 
 
 /* =========================================
@@ -440,6 +490,14 @@ async function loadDashboard() {
         return;
     }
 
+    // Upgrade any stale local fallback token to a real backend JWT before loading
+    await ensureValidAuthToken();
+
+    if (!authToken) {
+        logoutUser();
+        return;
+    }
+
     if (authToken.startsWith("device_local_")) {
         const cachedUserStr = localStorage.getItem("aeriva_user");
         if (cachedUserStr) {
@@ -450,7 +508,7 @@ async function loadDashboard() {
         if (!currentUser) {
             currentUser = {
                 id: localStorage.getItem("aeriva_device_id") || "device_athlete",
-                name: "ATHLETE",
+                name: "Device Athlete",
                 email: "device@aeriva.local",
                 is_device_account: true,
                 age: 22,
@@ -461,7 +519,7 @@ async function loadDashboard() {
         }
     } else {
         try {
-            const response = await fetch(
+            let response = await fetch(
                 `${API}/me`,
                 {
                     headers: {
@@ -470,13 +528,19 @@ async function loadDashboard() {
                 }
             );
 
+            if (response.status === 401 && localStorage.getItem("aeriva_is_device_account") === "true") {
+                const refreshed = await ensureValidAuthToken(true);
+                if (refreshed && !refreshed.startsWith("device_local_")) {
+                    response = await fetch(`${API}/me`, {
+                        headers: { "Authorization": `Bearer ${refreshed}` }
+                    });
+                }
+            }
+
             if (!response.ok) {
                 if (response.status === 401) {
-                    const errData = await response.json().catch(() => ({}));
-                    if (errData.detail === "Invalid or expired token") {
-                        logoutUser();
-                        throw new Error("Invalid or expired token");
-                    }
+                    logoutUser();
+                    throw new Error("Invalid or expired token");
                 }
                 throw new Error("Authentication failed with status " + response.status);
             }
@@ -484,6 +548,9 @@ async function loadDashboard() {
             currentUser = await response.json();
             localStorage.setItem("aeriva_user", JSON.stringify(currentUser));
         } catch (fetchErr) {
+            if (!authToken) {
+                throw fetchErr;
+            }
             console.warn("Could not reach /me, checking cached profile:", fetchErr);
             const cachedUserStr = localStorage.getItem("aeriva_user");
             if (cachedUserStr) {
@@ -1224,7 +1291,21 @@ async function ensureFoodDatabase() {
 // Preload food database in background on start
 ensureFoodDatabase();
 
-function addFoodItemRow(foodName = "", quantity = 1, initialCalories = null) {
+function recalcModalCaloriesFromBadges() {
+    const container = document.getElementById("multiFoodContainer");
+    const totalDisplay = document.getElementById("modalTotalCalories");
+    if (!container || !totalDisplay) return;
+    let sum = 0;
+    for (let i = 0; i < container.children.length; i++) {
+        const badge = container.children[i].querySelector(".food-item-cal");
+        if (badge && badge.dataset.cals) {
+            sum += parseFloat(badge.dataset.cals) || 0;
+        }
+    }
+    totalDisplay.textContent = `${Math.round(sum)} kcal`;
+}
+
+function addFoodItemRow(foodName = "", quantity = 1, initialCalories = null, skipLiveUpdate = false) {
     foodItemCounter++;
     const rowId = "foodRow_" + foodItemCounter;
     const container = document.getElementById("multiFoodContainer");
@@ -1234,8 +1315,12 @@ function addFoodItemRow(foodName = "", quantity = 1, initialCalories = null) {
     row.id = rowId;
     row.style.cssText = "display: flex; flex-direction: column; gap: 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px; position: relative;";
 
-    const calDisplay = initialCalories ? `${Math.round(initialCalories)} kcal` : "--";
-    const calDataAttr = initialCalories ? `data-cals="${Math.round(initialCalories)}"` : "";
+    const hasInitCal = initialCalories !== null && initialCalories !== undefined && Number(initialCalories) > 0;
+    const calDisplay = hasInitCal ? `${Math.round(initialCalories)} kcal` : "--";
+    const calDataAttr = hasInitCal ? `data-cals="${Math.round(initialCalories)}"` : "";
+    if (hasInitCal) {
+        row.dataset.precalculated = "true";
+    }
 
     row.innerHTML = `
         <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
@@ -1261,7 +1346,7 @@ function addFoodItemRow(foodName = "", quantity = 1, initialCalories = null) {
                     min="0.1" 
                     step="0.5" 
                     value="${quantity}"
-                    oninput="debouncedUpdateLiveCalories()"
+                    oninput="handleFoodQtyInput(this)"
                 >
             </div>
             <div style="min-width: 65px; text-align: right; font-size: 11px; font-weight: 800; color: #10B981;" class="food-item-cal" ${calDataAttr}>
@@ -1280,10 +1365,18 @@ function addFoodItemRow(foodName = "", quantity = 1, initialCalories = null) {
     `;
 
     container.appendChild(row);
-    if (!initialCalories) {
+    if (hasInitCal) {
+        recalcModalCaloriesFromBadges();
+    } else if (!skipLiveUpdate) {
         updateLiveCalories();
     }
     return row;
+}
+
+function handleFoodQtyInput(qtyInput) {
+    const row = qtyInput ? qtyInput.closest("[id^='foodRow_']") : null;
+    if (row) delete row.dataset.precalculated;
+    debouncedUpdateLiveCalories();
 }
 
 function splitFoodRowIntoItems(rowId) {
@@ -1334,6 +1427,8 @@ let foodSearchDebounceTimer = null;
 const clientFoodQueryCache = {};
 
 async function handleFoodAutocompleteInput(input) {
+    const row = input ? input.closest("[id^='foodRow_']") : null;
+    if (row) delete row.dataset.precalculated;
     debouncedUpdateLiveCalories();
     const query = input.value.trim();
     const wrapper = input.closest(".food-input-wrapper");
@@ -1498,6 +1593,7 @@ document.addEventListener("click", (e) => {
 });
 
 let liveCalorieTimeout = null;
+let liveCalorieRunId = 0;
 function debouncedUpdateLiveCalories() {
     clearTimeout(liveCalorieTimeout);
     liveCalorieTimeout = setTimeout(updateLiveCalories, 200);
@@ -1508,11 +1604,10 @@ async function updateLiveCalories() {
     const totalDisplay = document.getElementById("modalTotalCalories");
     if (!container || !totalDisplay) return;
 
-    const rows = container.children;
-    let totalCals = 0;
+    const currentRunId = ++liveCalorieRunId;
+    const rows = Array.from(container.children);
 
-    for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
+    const rowTotals = await Promise.all(rows.map(async (row) => {
         const nameInput = row.querySelector(".food-item-name");
         const qtyInput = row.querySelector(".food-item-qty");
         const calBadge = row.querySelector(".food-item-cal");
@@ -1521,75 +1616,7 @@ async function updateLiveCalories() {
         const name = nameInput ? nameInput.value.trim() : "";
         const qty = qtyInput ? (parseFloat(qtyInput.value) || 1) : 1;
 
-        if (name) {
-            try {
-                const res = await fetch(`${API}/food/estimate`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ food_name: name, quantity: qty })
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    const cals = Math.round(data.calories || 0);
-                    if (calBadge) {
-                        calBadge.textContent = `${cals} kcal`;
-                        calBadge.dataset.cals = cals;
-                    }
-                    totalCals += cals;
-
-                    // Multi-item breakdown rendering for big meals
-                    if (breakdownContainer) {
-                        if (Array.isArray(data.items_breakdown) && data.items_breakdown.length > 1) {
-                            const pillsHtml = data.items_breakdown.map(it => `
-                                <span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(198, 255, 0, 0.08); border: 1px solid rgba(198, 255, 0, 0.25); color: #E2E8F0; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 600;">
-                                    <span style="color: var(--volt, #C6FF00);">●</span> ${escapeHTML(it.item_name)}: <b style="color: #67E8F9;">${Math.round(it.calories)} kcal</b>
-                                </span>
-                            `).join("");
-
-                            breakdownContainer.style.display = "block";
-                            breakdownContainer.innerHTML = `
-                                <div style="background: rgba(0, 0, 0, 0.4); border: 1px dashed rgba(198, 255, 0, 0.35); border-radius: 8px; padding: 8px; font-size: 11px;">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px;">
-                                        <span style="color: var(--volt, #C6FF00); font-weight: 800; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">
-                                            ⚡ Meal Breakdown (${data.items_breakdown.length} items detected · Total: ${cals} kcal)
-                                        </span>
-                                        <button type="button" class="mini-button" style="padding: 2px 8px; font-size: 10px; background: rgba(198, 255, 0, 0.15); border: 1px solid var(--volt, #C6FF00); color: var(--volt, #C6FF00); border-radius: 4px; cursor: pointer; font-weight: 700;" onclick="splitFoodRowIntoItems('${row.id}')">
-                                            SPLIT INTO ROWS ➔
-                                        </button>
-                                    </div>
-                                    <div style="display: flex; flex-wrap: wrap; gap: 5px;">
-                                        ${pillsHtml}
-                                    </div>
-                                </div>
-                            `;
-                            row.dataset.itemsBreakdown = JSON.stringify(data.items_breakdown);
-                        } else {
-                            breakdownContainer.style.display = "none";
-                            breakdownContainer.innerHTML = "";
-                            delete row.dataset.itemsBreakdown;
-                        }
-                    }
-                } else {
-                    if (calBadge) {
-                        calBadge.textContent = "--";
-                        delete calBadge.dataset.cals;
-                    }
-                    if (breakdownContainer) {
-                        breakdownContainer.style.display = "none";
-                        breakdownContainer.innerHTML = "";
-                    }
-                }
-            } catch (e) {
-                if (calBadge) {
-                    calBadge.textContent = "--";
-                    delete calBadge.dataset.cals;
-                }
-                if (breakdownContainer) {
-                    breakdownContainer.style.display = "none";
-                    breakdownContainer.innerHTML = "";
-                }
-            }
-        } else {
+        if (!name) {
             if (calBadge) {
                 calBadge.textContent = "--";
                 delete calBadge.dataset.cals;
@@ -1598,9 +1625,73 @@ async function updateLiveCalories() {
                 breakdownContainer.style.display = "none";
                 breakdownContainer.innerHTML = "";
             }
+            return 0;
         }
-    }
 
+        // Preserve pre-calculated AI Vision calories without slow duplicate network calls unless edited
+        if (row.dataset.precalculated === "true" && calBadge && calBadge.dataset.cals) {
+            return Math.round(parseFloat(calBadge.dataset.cals) || 0);
+        }
+
+        try {
+            const res = await fetch(`${API}/food/estimate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ food_name: name, quantity: qty })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const cals = Math.round(data.calories || 0);
+                if (calBadge) {
+                    calBadge.textContent = `${cals} kcal`;
+                    calBadge.dataset.cals = cals;
+                }
+
+                // Multi-item breakdown rendering for big meals
+                if (breakdownContainer) {
+                    if (Array.isArray(data.items_breakdown) && data.items_breakdown.length > 1) {
+                        const pillsHtml = data.items_breakdown.map(it => `
+                            <span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(198, 255, 0, 0.08); border: 1px solid rgba(198, 255, 0, 0.25); color: #E2E8F0; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 600;">
+                                <span style="color: var(--volt, #C6FF00);">●</span> ${escapeHTML(it.item_name)}: <b style="color: #67E8F9;">${Math.round(it.calories)} kcal</b>
+                            </span>
+                        `).join("");
+
+                        breakdownContainer.style.display = "block";
+                        breakdownContainer.innerHTML = `
+                            <div style="background: rgba(0, 0, 0, 0.4); border: 1px dashed rgba(198, 255, 0, 0.35); border-radius: 8px; padding: 8px; font-size: 11px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px;">
+                                    <span style="color: var(--volt, #C6FF00); font-weight: 800; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">
+                                        ⚡ Meal Breakdown (${data.items_breakdown.length} items detected · Total: ${cals} kcal)
+                                    </span>
+                                    <button type="button" class="mini-button" style="padding: 2px 8px; font-size: 10px; background: rgba(198, 255, 0, 0.15); border: 1px solid var(--volt, #C6FF00); color: var(--volt, #C6FF00); border-radius: 4px; cursor: pointer; font-weight: 700;" onclick="splitFoodRowIntoItems('${row.id}')">
+                                        SPLIT INTO ROWS ➔
+                                    </button>
+                                </div>
+                                <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                                    ${pillsHtml}
+                                </div>
+                            </div>
+                        `;
+                        row.dataset.itemsBreakdown = JSON.stringify(data.items_breakdown);
+                    } else {
+                        breakdownContainer.style.display = "none";
+                        breakdownContainer.innerHTML = "";
+                        delete row.dataset.itemsBreakdown;
+                    }
+                }
+                return cals;
+            }
+        } catch (e) {}
+
+        // If fetch failed but badge already had a scanned calorie number, preserve it
+        if (calBadge && calBadge.dataset.cals) {
+            return Math.round(parseFloat(calBadge.dataset.cals) || 0);
+        }
+        return 0;
+    }));
+
+    if (currentRunId !== liveCalorieRunId) return;
+    const totalCals = rowTotals.reduce((acc, v) => acc + v, 0);
     totalDisplay.textContent = `${Math.round(totalCals)} kcal`;
 }
 
@@ -1869,7 +1960,7 @@ function applyScannedFoodToRows(foodName, quantity, calories, itemsBreakdown = [
     const container = document.getElementById("multiFoodContainer");
     if (!container) return;
 
-    // If AI detected multiple distinct items on the plate (e.g. Poori + Chana + Halwa)
+    // If AI detected multiple distinct items on the plate (e.g. Thali with 9 items)
     if (Array.isArray(itemsBreakdown) && itemsBreakdown.length > 1) {
         container.innerHTML = "";
         foodItemCounter = 0;
@@ -1877,15 +1968,9 @@ function applyScannedFoodToRows(foodName, quantity, calories, itemsBreakdown = [
             const itmName = item.item_name || "Food Item";
             const itmQty = 1.0;
             const itmCal = Math.round(item.calories || 0);
-            const row = addFoodItemRow(itmName, itmQty);
-            if (row) {
-                const calBadge = row.querySelector(".food-item-cal");
-                if (calBadge && itmCal > 0) {
-                    calBadge.textContent = `${itmCal} kcal`;
-                }
-            }
+            addFoodItemRow(itmName, itmQty, itmCal > 0 ? itmCal : null, true);
         });
-        debouncedUpdateLiveCalories();
+        recalcModalCaloriesFromBadges();
         return;
     }
 
@@ -1908,13 +1993,17 @@ function applyScannedFoodToRows(foodName, quantity, calories, itemsBreakdown = [
 
         if (nameInput) nameInput.value = foodName;
         if (qtyInput) qtyInput.value = quantity;
-        if (calBadge) calBadge.textContent = `${calories} kcal`;
+        if (calBadge && calories > 0) {
+            const rounded = Math.round(calories);
+            calBadge.textContent = `${rounded} kcal`;
+            calBadge.dataset.cals = rounded;
+            targetRow.dataset.precalculated = "true";
+        }
+        recalcModalCaloriesFromBadges();
     } else {
-        // Append a new row with detected item
-        addFoodItemRow(foodName, quantity);
+        addFoodItemRow(foodName, quantity, calories > 0 ? Math.round(calories) : null, true);
+        recalcModalCaloriesFromBadges();
     }
-
-    debouncedUpdateLiveCalories();
 }
 
 
@@ -1975,12 +2064,13 @@ function closeFoodModal() {
 // Save Multi-Item Meal
 async function saveMultiFood() {
     authToken = authToken || localStorage.getItem("aeriva_token");
+    await ensureValidAuthToken();
     const mealType = document.getElementById("foodMeal").value || getCurrentMealType();
     const container = document.getElementById("multiFoodContainer");
     const message = document.getElementById("foodMessage");
 
     if (!authToken) {
-        if (message) message.textContent = "Please log in first.";
+        if (message) message.textContent = "Session expired. Please sign in first.";
         return;
     }
 
@@ -2009,23 +2099,44 @@ async function saveMultiFood() {
         return;
     }
 
-    try {
-        if (message) message.textContent = "Calculating & saving meal items...";
-
-        const res = await fetch(`${API}/food/log/batch`, {
+    const sendBatchSave = async (tokenToUse) => {
+        return fetch(`${API}/food/log/batch`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": `Bearer ${authToken}`
+                "Authorization": `Bearer ${tokenToUse}`
             },
             body: JSON.stringify({
                 meal_type: mealType,
-                items: items
+                items: items,
+                image_url: currentFoodModalImageUrl || null
             })
         });
+    };
+
+    try {
+        if (message) message.textContent = "Calculating & saving meal items...";
+
+        let res = await sendBatchSave(authToken);
+
+        // Auto-recover device session or expired token seamlessly
+        if (res.status === 401) {
+            const refreshed = await ensureValidAuthToken(true);
+            if (refreshed && !refreshed.startsWith("device_local_")) {
+                res = await sendBatchSave(refreshed);
+            }
+        }
 
         if (!res.ok) {
-            const err = await res.json();
+            const err = await res.json().catch(() => ({}));
+            if (res.status === 401) {
+                if (message) message.textContent = "Session expired. Redirecting to Sign In...";
+                setTimeout(() => {
+                    closeFoodModal();
+                    logoutUser();
+                }, 1200);
+                return;
+            }
             if (message) message.textContent = err.detail || "Error saving food items.";
             return;
         }
@@ -2052,6 +2163,7 @@ async function saveFood() {
 // Skip Meal Handler
 async function skipMeal() {
     authToken = authToken || localStorage.getItem("aeriva_token");
+    await ensureValidAuthToken();
     const mealType = document.getElementById("foodMeal").value || getCurrentMealType();
 
     if (!authToken) return;
@@ -2059,7 +2171,7 @@ async function skipMeal() {
     closeFoodModal();
 
     try {
-        await fetch(`${API}/food/log`, {
+        let res = await fetch(`${API}/food/log`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -2071,6 +2183,24 @@ async function skipMeal() {
                 quantity: 1.0
             })
         });
+
+        if (res.status === 401) {
+            const refreshed = await ensureValidAuthToken(true);
+            if (refreshed && !refreshed.startsWith("device_local_")) {
+                await fetch(`${API}/food/log`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${refreshed}`
+                    },
+                    body: JSON.stringify({
+                        meal_type: mealType,
+                        food_name: `Skipped ${mealType}`,
+                        quantity: 1.0
+                    })
+                });
+            }
+        }
 
         addXP(5);
         await loadFood();
