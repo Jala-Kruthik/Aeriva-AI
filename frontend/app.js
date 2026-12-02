@@ -2198,21 +2198,21 @@ async function loadFood() {
 
                 if (isSkipped) {
                     return `
-                        <div class="food-item" style="border-left: 3px solid #FDA4AF; opacity: 0.85;">
+                        <div class="food-item" style="border-left: 3px solid #E11D48; background: #FFF1F2; padding: 10px 12px; border-radius: 10px;">
                             <div class="food-left">
-                                <div class="food-icon" style="background: rgba(244, 63, 94, 0.15); color: #FDA4AF;">
+                                <div class="food-icon" style="background: #FFE4E6; color: #BE123C;">
                                     ✕
                                 </div>
                                 <div>
-                                    <div class="food-name" style="color: #FDA4AF; font-weight: 700;">
+                                    <div class="food-name" style="color: #BE123C; font-weight: 800;">
                                         ${escapeHTML(food.meal_type)} Skipped
                                     </div>
-                                    <div class="food-meal" style="color: #94A3B8;">
+                                    <div class="food-meal" style="color: #475569; font-weight: 600;">
                                         0 kcal · Recorded
                                     </div>
                                 </div>
                             </div>
-                            <div class="food-calories" style="color: #94A3B8;">
+                            <div class="food-calories" style="color: #475569; font-weight: 700;">
                                 0 kcal
                             </div>
                         </div>
@@ -2226,15 +2226,15 @@ async function loadFood() {
                                 ${getMealIcon(food.meal_type)}
                             </div>
                             <div>
-                                <div class="food-name">
+                                <div class="food-name" style="color: #0B0B0F; font-weight: 700;">
                                     ${escapeHTML(food.food_name)}
                                 </div>
-                                <div class="food-meal">
+                                <div class="food-meal" style="color: #475569;">
                                     ${escapeHTML(food.meal_type)} · ${food.quantity || "1"} serving
                                 </div>
                             </div>
                         </div>
-                        <div class="food-calories" style="color: #10B981; font-weight: 800;">
+                        <div class="food-calories" style="color: #047857; font-weight: 800;">
                             ${cals} kcal
                         </div>
                     </div>
@@ -2424,7 +2424,7 @@ function updateDietAdvisor(foods) {
 
     if (!foods || foods.length === 0) {
         container.innerHTML = `
-            <div style="background: rgba(255, 255, 255, 0.02); border: 1px dashed rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 12px; font-size: 11px; color: #94A3B8; text-align: center;">
+            <div style="background: #F8FAFC; border: 1.5px dashed #CBD5E1; border-radius: 12px; padding: 12px; font-size: 11.5px; color: #475569; text-align: center; font-weight: 600;">
                 🥗 Log your meals above. AERIVA will analyze nutritional balance and warn of junk foods.
             </div>
         `;
@@ -2449,34 +2449,34 @@ function updateDietAdvisor(foods) {
     if (detectedJunk.length > 0) {
         const formattedJunkList = detectedJunk.map(j => j.toUpperCase()).join(", ");
         const swapItemsHtml = recommendedSwaps.map(s => 
-            `<div style="margin-top: 4px; font-size: 11px; color: #E2E8F0;">
-                • Instead of <strong style="color: #FDA4AF;">${s.item}</strong>: Try <strong style="color: #6EE7B7;">${s.swap}</strong>
+            `<div style="margin-top: 4px; font-size: 11.5px; color: #0F172A;">
+                • Instead of <strong style="color: #BE123C;">${s.item}</strong>: Try <strong style="color: #047857;">${s.swap}</strong>
             </div>`
         ).join("");
 
         container.innerHTML = `
-            <div style="background: rgba(244, 63, 94, 0.08); border: 1px solid rgba(244, 63, 94, 0.35); border-radius: 14px; padding: 14px;">
+            <div style="background: #FFF1EE; border: 2px solid #FF4D2E; border-radius: 14px; padding: 14px; box-shadow: 3px 3px 0 #0B0B0F;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                     <span style="font-size: 16px;">⚠️</span>
-                    <strong style="color: #FDA4AF; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase;">Junk Food Detected (${formattedJunkList})</strong>
+                    <strong style="color: #C81E09; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 800;">Junk Food Detected (${formattedJunkList})</strong>
                 </div>
-                <p style="font-size: 11px; color: #FECDD3; margin-bottom: 8px; line-height: 1.4;">
+                <p style="font-size: 11.5px; color: #334155; margin-bottom: 8px; line-height: 1.4;">
                     High refined oil, simple sugars, or sodium detected. Eating this regularly causes energy crashes and fat accumulation.
                 </p>
-                <div style="border-top: 1px solid rgba(244, 63, 94, 0.2); padding-top: 8px;">
-                    <div style="font-size: 10px; font-weight: 800; color: #67E8F9; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px;">RECOMMENDED HEALTHY SWAPS:</div>
+                <div style="border-top: 1.5px dashed rgba(200, 30, 9, 0.35); padding-top: 8px;">
+                    <div style="font-size: 10px; font-weight: 800; color: #0E7490; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px;">RECOMMENDED HEALTHY SWAPS:</div>
                     ${swapItemsHtml}
                 </div>
             </div>
         `;
     } else {
         container.innerHTML = `
-            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 14px; padding: 12px 14px;">
+            <div style="background: #ECFDF5; border: 2px solid #059669; border-radius: 14px; padding: 12px 14px; box-shadow: 3px 3px 0 #0B0B0F;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                     <span style="font-size: 14px;">✅</span>
-                    <strong style="color: #6EE7B7; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;">Wholesome Diet Maintained</strong>
+                    <strong style="color: #065F46; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 800;">Wholesome Diet Maintained</strong>
                 </div>
-                <p style="font-size: 11px; color: #A7F3D0; margin: 0; line-height: 1.4;">
+                <p style="font-size: 11.5px; color: #064E3B; margin: 0; line-height: 1.4;">
                     No junk foods detected in today's meals. You are fueling your body with clean, high-energy nutrition. Keep it up!
                 </p>
             </div>
@@ -4150,16 +4150,16 @@ function renderDashboardExerciseOverview(exercises, container, btnElem, exercise
                 onclick="openExerciseModePopup(${idx})"
                 title="Click to view posture guide & instructions in popup">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="color: ${isCompleted ? '#10B981' : '#67E8F9'}; font-weight: 900; font-size: 13px;">
+                    <span style="color: ${isCompleted ? '#047857' : '#2B3BFF'}; font-weight: 900; font-size: 13px;">
                         ${isCompleted ? '✓' : '▸'}
                     </span>
-                    <span style="font-weight: 700; color: ${isCompleted ? '#E2E8F0' : '#F8FAFC'}; font-size: 13px;">
+                    <span style="font-weight: 800; color: #0B0B0F; font-size: 13px;">
                         ${escapeHTML(ex.name)}
                     </span>
-                    ${isActive ? '<span style="font-size: 9px; padding: 2px 7px; background: rgba(6, 182, 212, 0.2); color: #67E8F9; border-radius: 4px; font-weight: 800; border: 1px solid rgba(6, 182, 212, 0.4);">ACTIVE NOW</span>' : ''}
-                    ${isCompleted ? '<span style="font-size: 9px; padding: 2px 7px; background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border-radius: 4px; font-weight: 800;">DONE</span>' : ''}
+                    ${isActive ? '<span style="font-size: 9px; padding: 2px 7px; background: #0B0B0F; color: #C6FF00; border-radius: 4px; font-weight: 800;">ACTIVE NOW</span>' : ''}
+                    ${isCompleted ? '<span style="font-size: 9px; padding: 2px 7px; background: #059669; color: #FFFFFF; border-radius: 4px; font-weight: 800;">DONE</span>' : ''}
                 </div>
-                <span style="color: #FCD34D; font-size: 11.5px; font-weight: 700;">
+                <span style="color: #475569; font-size: 11.5px; font-weight: 800;">
                     ${escapeHTML(ex.duration)} · ${escapeHTML(ex.reps)}
                 </span>
             </div>
@@ -4170,9 +4170,9 @@ function renderDashboardExerciseOverview(exercises, container, btnElem, exercise
     const launchBtn = document.getElementById("launchExerciseModeBtn");
     if (launchBtn) {
         if (isFinished) {
-            launchBtn.style.background = "rgba(16, 185, 129, 0.2)";
-            launchBtn.style.borderColor = "#10B981";
-            launchBtn.style.color = "#6EE7B7";
+            launchBtn.style.background = "#00D1A0";
+            launchBtn.style.borderColor = "#0B0B0F";
+            launchBtn.style.color = "#0B0B0F";
             launchBtn.textContent = `✓ WORKOUT COMPLETED (+25 XP) · REVIEW OR RESTART`;
         } else if (prog.completedSteps && prog.completedSteps.length > 0) {
             launchBtn.style.background = "";
@@ -4867,20 +4867,20 @@ function routineRow(icon, label, time) {
             const totalCals = loggedItems.reduce((acc, f) => acc + (Math.round(Number(f.calories)) || 0), 0);
             const foodNames = loggedItems.map(f => f.food_name).join(", ");
             return `
-                <div class="routine-item routine-item-logged" style="border-left: 3px solid #10B981; background: rgba(16, 185, 129, 0.05); padding: 10px 14px; border-radius: 10px; margin-bottom: 8px;">
+                <div class="routine-item routine-item-logged" style="border-left: 4px solid #059669; background: #ECFDF5; padding: 10px 14px; border-radius: 10px; margin-bottom: 8px;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span style="font-size: 18px;">${icon}</span>
                         <div>
                             <div style="display: flex; align-items: center; gap: 6px;">
-                                <span class="routine-label" style="font-weight: 700; color: #F8FAFC;">${label}</span>
-                                <span style="font-size: 10px; font-weight: 800; background: rgba(16, 185, 129, 0.2); color: #10B981; padding: 2px 6px; border-radius: 4px;">✓ Filled & Saved</span>
+                                <span class="routine-label" style="font-weight: 800; color: #0B0B0F;">${label}</span>
+                                <span style="font-size: 10px; font-weight: 800; background: #059669; color: #FFFFFF; padding: 2px 6px; border-radius: 4px;">✓ Filled & Saved</span>
                             </div>
-                            <div style="font-size: 11px; color: #94A3B8; margin-top: 2px;">
-                                ${escapeHTML(foodNames)} · <strong style="color: #10B981;">${totalCals} kcal</strong>
+                            <div style="font-size: 11.5px; color: #334155; margin-top: 2px;">
+                                ${escapeHTML(foodNames)} · <strong style="color: #047857;">${totalCals} kcal</strong>
                             </div>
                         </div>
                     </div>
-                    <div class="routine-time" style="color: #10B981; font-weight: 800;">
+                    <div class="routine-time" style="color: #047857; font-weight: 800;">
                         ${time || "--"}
                     </div>
                 </div>
@@ -4891,13 +4891,13 @@ function routineRow(icon, label, time) {
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span style="font-size: 18px;">${icon}</span>
                         <div>
-                            <span class="routine-label" style="color: #F8FAFC;">${label}</span>
-                            <div style="font-size: 10px; color: #64748B;">Not filled yet</div>
+                            <span class="routine-label" style="color: #0B0B0F; font-weight: 700;">${label}</span>
+                            <div style="font-size: 10.5px; color: #475569;">Not filled yet</div>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span class="routine-time">${time || "--"}</span>
-                        <button type="button" class="mini-button" style="padding: 3px 10px; font-size: 10px; border-color: rgba(6, 182, 212, 0.4); color: #67E8F9; background: rgba(6, 182, 212, 0.1);" onclick="openFoodModal('${label}')">+ Fill</button>
+                        <button type="button" class="mini-button" style="padding: 3px 10px; font-size: 10px; border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800;" onclick="openFoodModal('${label}')">+ Fill</button>
                     </div>
                 </div>
             `;
@@ -7710,7 +7710,7 @@ async function loadMonthlyFoodLogs(targetMonth) {
     const topFoodsEl = document.getElementById("monthlyTopFoods");
 
     if (listContainer) {
-        listContainer.innerHTML = '<div style="text-align: center; padding: 30px; font-family: var(--font-mono); color: #94A3B8;">Loading monthly nutrition records...</div>';
+        listContainer.innerHTML = '<div style="text-align: center; padding: 30px; font-family: var(--font-mono); color: #475569; font-weight: 700;">Loading monthly nutrition records...</div>';
     }
 
     try {

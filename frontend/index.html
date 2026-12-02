@@ -16,8 +16,8 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=27.0">
-    <link rel="stylesheet" href="/static/aeriva-3d.css?v=17.0">
+    <link rel="stylesheet" href="/static/style.css?v=28.0">
+    <link rel="stylesheet" href="/static/aeriva-3d.css?v=18.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -858,7 +858,7 @@
                                 </button>
 
                                 <button class="neon-button outline" type="button"
-                                    style="border-color: rgba(245, 158, 11, 0.4); color: #FCD34D;"
+                                    style="border-color: var(--ink); color: var(--ink); background: var(--sun);"
                                     onclick="openStepModal()">
                                     + LOG STEPS
                                 </button>
@@ -930,11 +930,11 @@
 
                             <div style="display: flex; gap: 8px; margin-bottom: 12px; align-items: center;">
                                 <button class="mini-button full" type="button"
-                                    style="border-color: rgba(6, 182, 212, 0.4); color: #67E8F9; background: rgba(6, 182, 212, 0.1); font-weight: 800; font-size: 11px;"
+                                    style="border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800; font-size: 11px;"
                                     onclick="openFoodModal(null, true)">
                                     📸 SNAP FOOD PHOTO
                                 </button>
-                                <button class="text-button" type="button" style="margin-bottom: 0; white-space: nowrap;"
+                                <button class="text-button" type="button" style="margin-bottom: 0; white-space: nowrap; color: var(--ink); font-weight: 800;"
                                     onclick="openFoodModal()">
                                     + LOG MEAL →
                                 </button>
@@ -966,20 +966,20 @@
                             </div>
 
                             <div
-                                style="height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; margin-bottom: 12px;">
+                                style="height: 10px; background: #E2E8F0; border: 1.5px solid var(--ink); border-radius: 99px; overflow: hidden; margin-bottom: 12px;">
                                 <div id="stepProgressBar"
-                                    style="width: 0%; height: 100%; background: linear-gradient(90deg, #F59E0B, #FBBF24); border-radius: 99px; transition: width 400ms ease;">
+                                    style="width: 0%; height: 100%; background: var(--sun); border-radius: 99px; transition: width 400ms ease;">
                                 </div>
                             </div>
 
                             <div
-                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 11px;">
-                                <span id="stepDistance" style="color: #94A3B8;">0.0 km</span>
-                                <span id="stepCalories" style="color: #FCD34D; font-weight: 700;">~0 kcal burned</span>
+                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 11.5px;">
+                                <span id="stepDistance" style="color: #475569; font-weight: 700;">0.0 km</span>
+                                <span id="stepCalories" style="color: #B45309; font-weight: 800;">~0 kcal burned</span>
                             </div>
 
                             <button class="mini-button full"
-                                style="border-color: rgba(245, 158, 11, 0.4); color: #FCD34D; background: rgba(245, 158, 11, 0.1);"
+                                style="border-color: var(--ink); color: var(--ink); background: var(--sun); font-weight: 800;"
                                 type="button" onclick="openStepModal()">
                                 + LOG / UPDATE TODAY'S STEPS
                             </button>
@@ -1007,9 +1007,9 @@
                             </div>
 
                             <div
-                                style="height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; margin-bottom: 12px;">
+                                style="height: 10px; background: #E2E8F0; border: 1.5px solid var(--ink); border-radius: 99px; overflow: hidden; margin-bottom: 12px;">
                                 <div id="waterPanelProgress"
-                                    style="width: 0%; height: 100%; background: linear-gradient(90deg, #06B6D4, #38BDF8); border-radius: 99px; transition: width 400ms ease;">
+                                    style="width: 0%; height: 100%; background: #0284C7; border-radius: 99px; transition: width 400ms ease;">
                                 </div>
                             </div>
 
@@ -1099,7 +1099,7 @@
                         </div>
 
                         <div
-                            style="background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: 16px; padding: 20px; margin-bottom: 14px;">
+                            style="background: #0B0B0F; color: #FFFFFF; border: 2.5px solid #0B0B0F; border-radius: 16px; padding: 20px; margin-bottom: 14px; box-shadow: 4px 4px 0 #0B0B0F;">
                             <div
                                 style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 6px;">
                                 <span
@@ -1324,13 +1324,13 @@
                     <section id="nextDayMealSection" class="glass-panel next-day-planner-panel">
                         <div class="next-day-header">
                             <div>
-                                <p class="section-kicker" style="color: #67E8F9;">
+                                <p class="section-kicker" style="color: var(--electric); font-weight: 800;">
                                     MULTI-DAY NUTRITION INTELLIGENCE
                                 </p>
-                                <h2 style="font-size: 20px; font-weight: 800; color: #F8FAFC; margin-bottom: 4px;">
+                                <h2 style="font-size: 24px; font-weight: 800; color: var(--ink); margin-bottom: 4px;">
                                     Next-Day Meal Suggestions (According to Today)
                                 </h2>
-                                <p style="font-size: 12px; color: #94A3B8; margin: 0;">
+                                <p style="font-size: 12.5px; color: #475569; margin: 0;">
                                     Curated Indian meals for tomorrow specifically balanced based on your food logs from
                                     today.
                                 </p>
@@ -1356,14 +1356,14 @@
 
                         <!-- SUMMARY FOOTER -->
                         <div
-                            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px;">
-                            <span style="color: #94A3B8;">
+                            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 2px solid var(--sand); font-size: 12px;">
+                            <span style="color: #475569; font-weight: 700;">
                                 Total Target: <strong id="nextDayTotalCals"
-                                    style="color: #10B981; font-weight: 800;">~1,850 kcal</strong>
+                                    style="color: #047857; font-weight: 800;">~1,850 kcal</strong>
                             </span>
                             <div style="display: flex; gap: 8px;">
                                 <button class="mini-button" type="button"
-                                    style="border-color: rgba(6, 182, 212, 0.4); color: #67E8F9; background: rgba(6, 182, 212, 0.1);"
+                                    style="border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800;"
                                     onclick="loadNextDaySuggestions()">
                                     ↻ REFRESH SUGGESTIONS
                                 </button>
@@ -2442,40 +2442,40 @@
             </p>
 
             <div
-                style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 16px; margin-bottom: 18px;">
+                style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: #ECFEFF; border: 2px solid var(--ink); border-radius: 14px; margin-bottom: 18px; box-shadow: 3px 3px 0 var(--ink);">
                 <div>
-                    <span style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">TODAY'S
+                    <span style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase;">TODAY'S
                         TOTAL HYDRATION</span>
                     <div id="modalWaterDisplay"
-                        style="font-size: 24px; font-weight: 900; color: #67E8F9; margin-top: 2px;">0.00 L</div>
+                        style="font-size: 26px; font-weight: 900; color: #0369A1; margin-top: 2px;">0.00 L</div>
                 </div>
                 <div style="text-align: right;">
-                    <span style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">GOAL
+                    <span style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase;">GOAL
                         TARGET</span>
-                    <div style="font-size: 16px; font-weight: 800; color: #E2E8F0; margin-top: 2px;">2.50 L</div>
+                    <div style="font-size: 16px; font-weight: 800; color: var(--ink); margin-top: 2px;">2.50 L</div>
                 </div>
             </div>
 
             <p
-                style="font-size: 11px; font-weight: 800; color: #94A3B8; text-transform: uppercase; margin-bottom: 10px;">
+                style="font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 10px;">
                 QUICK ADD PRESETS
             </p>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(6,182,212,0.4); color: #67E8F9;" onclick="logWaterAmount(0.25)">
+                    style="border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800;" onclick="logWaterAmount(0.25)">
                     + 250 ml (1 Glass)
                 </button>
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(6,182,212,0.4); color: #67E8F9;" onclick="logWaterAmount(0.50)">
+                    style="border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800;" onclick="logWaterAmount(0.50)">
                     + 500 ml (1 Bottle)
                 </button>
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(6,182,212,0.4); color: #67E8F9;" onclick="logWaterAmount(0.75)">
+                    style="border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800;" onclick="logWaterAmount(0.75)">
                     + 750 ml
                 </button>
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(6,182,212,0.4); color: #67E8F9;" onclick="logWaterAmount(1.00)">
+                    style="border-color: var(--ink); color: #0E7490; background: #ECFEFF; font-weight: 800;" onclick="logWaterAmount(1.00)">
                     + 1.00 L (Large)
                 </button>
             </div>
@@ -2490,7 +2490,7 @@
                 </div>
             </div>
 
-            <button class="text-button" type="button" style="color: #94A3B8; text-align: center; width: 100%;"
+            <button class="text-button" type="button" style="color: #475569; font-weight: 700; text-align: center; width: 100%;"
                 onclick="resetWaterToday()">
                 Reset Today's Water Count
             </button>
@@ -2523,17 +2523,17 @@
             </p>
 
             <div
-                style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 16px; margin-bottom: 18px;">
+                style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: #FEF3C7; border: 2px solid var(--ink); border-radius: 14px; margin-bottom: 18px; box-shadow: 3px 3px 0 var(--ink);">
                 <div>
-                    <span style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">TODAY'S
+                    <span style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase;">TODAY'S
                         RECORDED STEPS</span>
                     <div id="modalStepDisplay"
-                        style="font-size: 26px; font-weight: 900; color: #FCD34D; margin-top: 2px;">0 steps</div>
+                        style="font-size: 26px; font-weight: 900; color: #B45309; margin-top: 2px;">0 steps</div>
                 </div>
                 <div style="text-align: right;">
                     <span
-                        style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">TARGET</span>
-                    <div style="font-size: 16px; font-weight: 800; color: #E2E8F0; margin-top: 2px;">10,000</div>
+                        style="font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase;">TARGET</span>
+                    <div style="font-size: 16px; font-weight: 800; color: var(--ink); margin-top: 2px;">10,000</div>
                 </div>
             </div>
 
@@ -2543,27 +2543,27 @@
             </div>
 
             <p
-                style="font-size: 11px; font-weight: 800; color: #94A3B8; text-transform: uppercase; margin-bottom: 10px;">
+                style="font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 10px;">
                 OR SELECT QUICK PRESET
             </p>
 
             <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px;">
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(245,158,11,0.3); color: #FCD34D;"
+                    style="border-color: var(--ink); color: var(--ink); background: #FEF3C7; font-weight: 800;"
                     onclick="setStepPreset(5000)">5,000</button>
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(245,158,11,0.3); color: #FCD34D;"
+                    style="border-color: var(--ink); color: var(--ink); background: #FEF3C7; font-weight: 800;"
                     onclick="setStepPreset(8000)">8,000</button>
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(245,158,11,0.3); color: #FCD34D;"
+                    style="border-color: var(--ink); color: var(--ink); background: #FEF3C7; font-weight: 800;"
                     onclick="setStepPreset(10000)">10,000</button>
                 <button class="mini-button full" type="button"
-                    style="border-color: rgba(245,158,11,0.3); color: #FCD34D;"
+                    style="border-color: var(--ink); color: var(--ink); background: #FEF3C7; font-weight: 800;"
                     onclick="setStepPreset(12000)">12,000</button>
             </div>
 
             <button class="neon-button primary large full" type="button"
-                style="border-color: rgba(245, 158, 11, 0.6); background: linear-gradient(135deg, #F59E0B, #D97706); color: #000;"
+                style="border-color: var(--ink); background: var(--sun); color: var(--ink); font-weight: 900;"
                 onclick="saveStepsFromModal()">
                 SAVE TODAY'S STEPS (+15 XP)
             </button>
@@ -2757,9 +2757,9 @@
     </div>
 
 
-    <script src="/static/app.js?v=27.0"></script>
+    <script src="/static/app.js?v=28.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="/static/aeriva-animations.js?v=27.0" defer></script>
+    <script src="/static/aeriva-animations.js?v=28.0" defer></script>
 
 </body>
 
