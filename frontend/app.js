@@ -7283,7 +7283,10 @@ function switchBrandLogo(optionNum) {
     const logos = {
         1: "/static/assets/logo-option1-dumbbell.svg",
         2: "/static/assets/logo-option2-barbell-a.svg",
-        3: "/static/assets/logo-option3-kettlebell.svg"
+        3: "/static/assets/logo-option3-kettlebell.svg",
+        4: "/static/assets/logo-option4-nutrition-bowl.svg",
+        5: "/static/assets/logo-option5-vital-shield.svg",
+        6: "/static/assets/logo-option6-aero-stride.svg"
     };
     const chosen = logos[optionNum] || logos[2];
     localStorage.setItem("aeriva_active_logo", chosen);
@@ -7294,7 +7297,7 @@ function switchBrandLogo(optionNum) {
     if (authLogo) authLogo.src = chosen;
     if (hudLogo) hudLogo.src = chosen;
 
-    [1, 2, 3].forEach(n => {
+    Object.keys(logos).map(Number).forEach(n => {
         const card = document.getElementById(`brandCard-${n}`);
         const btn = document.getElementById(`brandSelectBtn-${n}`);
         if (card) card.classList.toggle("selected", n === optionNum);
@@ -7313,7 +7316,7 @@ function restoreBrandLogo() {
     if (authLogo) authLogo.src = saved;
     if (hudLogo) hudLogo.src = saved;
 
-    [1, 2, 3].forEach(n => {
+    [1, 2, 3, 4, 5, 6].forEach(n => {
         const card = document.getElementById(`brandCard-${n}`);
         const btn = document.getElementById(`brandSelectBtn-${n}`);
         if (card) card.classList.toggle("selected", n === savedId);

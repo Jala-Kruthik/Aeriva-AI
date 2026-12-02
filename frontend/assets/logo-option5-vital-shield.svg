@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <rect x="5" y="5" width="150" height="150" rx="32" ry="32" fill="#2B3BFF" stroke="#0B0B0F" stroke-width="3.5" />
+  <!-- Clinical Protection Shield -->
+  <path d="M 80 24 L 124 40 L 124 78 C 124 108, 102 126, 80 136 C 58 126, 36 108, 36 78 L 36 40 Z" fill="#F4F2EC" stroke="#0B0B0F" stroke-width="5" stroke-linejoin="round" />
+  <!-- Energy Lightning Bolt -->
+  <polygon points="86,44 58,84 78,84 70,116 104,74 82,74" fill="#C6FF00" stroke="#0B0B0F" stroke-width="4" stroke-linejoin="round" />
+  <!-- Safety Core Beacon -->
+  <circle cx="80" cy="36" r="5" fill="#FF4D2E" />
+</svg>

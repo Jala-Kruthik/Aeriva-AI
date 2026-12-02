@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <rect x="5" y="5" width="150" height="150" rx="32" ry="32" fill="#0B0B0F" stroke="#C6FF00" stroke-width="3" />
+  <!-- Fresh Macro Sprout Leaves above bowl -->
+  <path d="M 80 68 C 56 68, 48 48, 60 34 C 76 34, 80 48, 80 68 Z" fill="#C6FF00" />
+  <path d="M 80 68 C 104 68, 112 48, 100 34 C 84 34, 80 48, 80 68 Z" fill="#FF4D2E" />
+  <!-- Nutrition Bowl Rim & Body -->
+  <rect x="28" y="72" width="104" height="10" rx="4" fill="#F4F2EC" />
+  <path d="M 34 82 C 34 118, 126 118, 126 82 Z" fill="#F4F2EC" />
+  <!-- Pulse Heartbeat inside Bowl -->
+  <polyline points="52,96 67,96 73,86 81,106 88,91 94,96 108,96" fill="none" stroke="#0B0B0F" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Bowl Base -->
+  <rect x="58" y="114" width="44" height="9" rx="3" fill="#FF4D2E" />
+</svg>
