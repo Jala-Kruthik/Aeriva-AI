@@ -16,8 +16,8 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=28.0">
-    <link rel="stylesheet" href="/static/aeriva-3d.css?v=18.0">
+    <link rel="stylesheet" href="/static/style.css?v=29.0">
+    <link rel="stylesheet" href="/static/aeriva-3d.css?v=19.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -80,8 +80,10 @@
         <!-- MAIN ARENA STAGE CONTAINER (SPLIT HERO + AUTH TERMINAL) -->
         <div class="arena-stage-container">
 
-            <!-- LEFT COLUMN: GRAND HERO STAGE WITH DISAPPEARING KINETIC TEXT -->
+            <!-- LEFT COLUMN: GRAND HERO STAGE WITH 3D ISOMETRIC CORE -->
             <div class="stage-hero-content">
+                <!-- 3D Perspective Stadium Grid Floor -->
+                <div class="hero-3d-floor" aria-hidden="true"></div>
 
                 <!-- TOP BRAND LOCKUP: OPTION 2 BARBELL A + WORDMARK + STICKER + TAGLINE -->
                 <div class="brand-lockup-volt">
@@ -96,17 +98,51 @@
                     </div>
                 </div>
 
-                <!-- FLOATING TILTED LVL UP STICKER -->
-                <div class="volt-lvlup-sticker">
-                    <span>LVL<br>UP</span>
+                <!-- 3D SPINNING DOUBLE-SIDED LVL UP MEDALLION -->
+                <div class="volt-lvlup-sticker coin-3d" title="Level Up Every Day!">
+                    <div class="coin-3d-inner">
+                        <span class="coin-face coin-front">LVL<br>UP</span>
+                        <span class="coin-face coin-back">100%<br>WIN</span>
+                    </div>
                 </div>
 
-                <!-- GIANT ANTON DISPLAY HEADLINE -->
+                <!-- GIANT ANTON DISPLAY HEADLINE + FLOATING 3D ISOMETRIC CUBE -->
                 <div class="volt-hero-center">
-                    <h1 class="volt-hero-headline">WIN<br>YOUR<br>DAY.</h1>
-                    <p class="volt-hero-sub">
-                        Habits, workouts and meals, scored like a game. Level up every day.
-                    </p>
+                    <div class="volt-hero-copy">
+                        <h1 class="volt-hero-headline">WIN<br>YOUR<br>DAY.</h1>
+                        <p class="volt-hero-sub">
+                            Habits, workouts and meals, scored like a game. Level up every day.
+                        </p>
+                    </div>
+
+                    <!-- INTERACTIVE 3D ISOMETRIC STADIUM CUBE -->
+                    <div class="hero-3d-cube-stage" id="heroCube3d" title="Click to spin AERIVA 3D Cube" aria-hidden="true">
+                        <div class="hero-3d-cube">
+                            <div class="cube-face cube-front">
+                                <span class="cube-emoji">⚡</span>
+                                <span class="cube-lbl">XP</span>
+                            </div>
+                            <div class="cube-face cube-back">
+                                <span class="cube-emoji">🛡️</span>
+                                <span class="cube-lbl">SAFE</span>
+                            </div>
+                            <div class="cube-face cube-right">
+                                <span class="cube-emoji">🥗</span>
+                                <span class="cube-lbl">KCAL</span>
+                            </div>
+                            <div class="cube-face cube-left">
+                                <span class="cube-emoji">🏃</span>
+                                <span class="cube-lbl">MOVE</span>
+                            </div>
+                            <div class="cube-face cube-top">
+                                <span class="cube-lbl">AI</span>
+                            </div>
+                            <div class="cube-face cube-bottom">
+                                <span class="cube-lbl">PRO</span>
+                            </div>
+                        </div>
+                        <div class="cube-3d-shadow"></div>
+                    </div>
                 </div>
 
                 <!-- BOTTOM RUNNING MARQUEE TICKER -->
@@ -2757,9 +2793,9 @@
     </div>
 
 
-    <script src="/static/app.js?v=28.0"></script>
+    <script src="/static/app.js?v=29.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-    <script src="/static/aeriva-animations.js?v=28.0" defer></script>
+    <script src="/static/aeriva-animations.js?v=29.0" defer></script>
 
 </body>
 

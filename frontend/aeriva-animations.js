@@ -1,7 +1,7 @@
 /* ==========================================================================
-   AERIVA AI — STADIUM BROADCAST ANIMATION ENGINE (60FPS, FREEZE-SAFE)
-   One-shot GSAP choreography + IntersectionObserver reveals + CSS GPU motion.
-   Zero blocking RAF loops, zero ScrollTrigger/Lenis overhead.
+   AERIVA AI — STADIUM BROADCAST 3D KINETIC ENGINE (60FPS, FREEZE-SAFE)
+   One-shot GSAP choreography + Interactive 3D Cube + Inner Z-Depth Parallax.
+   Zero blocking RAF loops, zero ScrollTrigger/Lenis overhead, zero text blur.
    ========================================================================== */
 
 (function () {
@@ -17,68 +17,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 1. PUNCHY SESSION INTRO CURTAIN
-    // -----------------------------------------------------------------------
-    let introPlayed = false;
-    function playPageIntro() {
-        if (introPlayed || sessionStorage.getItem('aeriva_intro_played')) {
-            animateVisibleStage();
-            return;
-        }
-        introPlayed = true;
-        sessionStorage.setItem('aeriva_intro_played', '1');
-
-        const overlay = document.createElement('div');
-        overlay.className = 'aeriva-intro-overlay';
-        overlay.innerHTML = '<div class="intro-brand-mark">AERIVA AI</div>';
-        document.body.appendChild(overlay);
-
-        const brand = overlay.querySelector('.intro-brand-mark');
-
-        let finished = false;
-        const finishIntro = () => {
-            if (finished) return;
-            finished = true;
-            overlay.classList.add('done');
-            setTimeout(() => overlay.remove(), 280);
-            animateVisibleStage();
-        };
-
-        // Hard failsafe so intro overlay can never block the page
-        setTimeout(finishIntro, 1400);
-
-        if (hasGSAP()) {
-            const tl = gsap.timeline({ onComplete: finishIntro });
-            tl.to(brand, {
-                opacity: 1,
-                y: 0,
-                rotateX: 0,
-                duration: 0.36,
-                ease: 'power3.out',
-                delay: 0.05
-            })
-            .to(brand, {
-                scale: 1.06,
-                duration: 0.14,
-                ease: 'power2.inOut',
-                yoyo: true,
-                repeat: 1
-            })
-            .to(overlay, {
-                opacity: 0,
-                duration: 0.22,
-                ease: 'power2.in'
-            });
-        } else {
-            setTimeout(() => brand.classList.add('reveal'), 60);
-            setTimeout(finishIntro, 820);
-        }
-
-        overlay.addEventListener('click', finishIntro, { once: true });
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. HERO ENTRANCE CHOREOGRAPHY (AUTH + DASHBOARD)
+    // 1. INSTANT NON-BLOCKING STAGE HERO CHOREOGRAPHY
     // -----------------------------------------------------------------------
     function animateAuthHero() {
         const authScreen = document.getElementById('authScreen');
@@ -89,26 +28,33 @@
         const lockup = authScreen.querySelector('.brand-lockup-volt');
         const headline = authScreen.querySelector('.volt-hero-headline');
         const sub = authScreen.querySelector('.volt-hero-sub');
+        const cube = authScreen.querySelector('#heroCube3d');
         const sticker = authScreen.querySelector('.volt-lvlup-sticker');
         const authCard = authScreen.querySelector('.arena-auth-card');
 
         const targets = [lockup, headline, sub].filter(Boolean);
         if (targets.length) {
             gsap.fromTo(targets,
-                { opacity: 0, y: 24 },
-                { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power3.out', clearProps: 'transform,opacity' }
+                { opacity: 0, y: 22 },
+                { opacity: 1, y: 0, duration: 0.48, stagger: 0.07, ease: 'power3.out', clearProps: 'transform,opacity' }
+            );
+        }
+        if (cube) {
+            gsap.fromTo(cube,
+                { opacity: 0, scale: 0.65, y: 20 },
+                { opacity: 1, scale: 1, y: 0, duration: 0.6, delay: 0.16, ease: 'back.out(1.6)', clearProps: 'transform,opacity' }
             );
         }
         if (sticker) {
             gsap.fromTo(sticker,
-                { opacity: 0, scale: 0.4, rotation: -35 },
-                { opacity: 1, scale: 1, rotation: -10, duration: 0.55, delay: 0.25, ease: 'back.out(1.7)', clearProps: 'transform,opacity' }
+                { opacity: 0, scale: 0.45 },
+                { opacity: 1, scale: 1, duration: 0.5, delay: 0.22, ease: 'back.out(1.7)', clearProps: 'transform,opacity' }
             );
         }
         if (authCard) {
             gsap.fromTo(authCard,
-                { opacity: 0, y: 28, scale: 0.97 },
-                { opacity: 1, y: 0, scale: 1, duration: 0.5, delay: 0.15, ease: 'power3.out', clearProps: 'transform,opacity' }
+                { opacity: 0, y: 24, scale: 0.98 },
+                { opacity: 1, y: 0, scale: 1, duration: 0.48, delay: 0.12, ease: 'power3.out', clearProps: 'transform,opacity' }
             );
         }
     }
@@ -121,7 +67,7 @@
         if (hasGSAP() && vitalCards.length) {
             gsap.fromTo(vitalCards,
                 { opacity: 0, y: 20, scale: 0.96 },
-                { opacity: 1, y: 0, scale: 1, duration: 0.45, stagger: 0.08, ease: 'power3.out', clearProps: 'transform,opacity' }
+                { opacity: 1, y: 0, scale: 1, duration: 0.44, stagger: 0.08, ease: 'power3.out', clearProps: 'transform,opacity' }
             );
         }
 
@@ -143,6 +89,25 @@
     }
 
     // -----------------------------------------------------------------------
+    // 2. INTERACTIVE 3D ISOMETRIC HERO CUBE & MEDALLION
+    // -----------------------------------------------------------------------
+    function initHeroCube3D() {
+        const cubeStage = document.getElementById('heroCube3d');
+        if (!cubeStage || cubeStage.dataset.cubeBound) return;
+        cubeStage.dataset.cubeBound = '1';
+
+        const cube = cubeStage.querySelector('.hero-3d-cube');
+        if (!cube) return;
+
+        cubeStage.addEventListener('click', () => {
+            cube.classList.remove('cube-boost-spin');
+            void cube.offsetWidth;
+            cube.classList.add('cube-boost-spin');
+            setTimeout(() => cube.classList.remove('cube-boost-spin'), 950);
+        });
+    }
+
+    // -----------------------------------------------------------------------
     // 3. SAFE INTERSECTION REVEALS (CARDS NEVER GET STUCK INVISIBLE)
     // -----------------------------------------------------------------------
     let revealObserver = null;
@@ -150,7 +115,7 @@
     function initScrollReveals(scope = document) {
         const selector =
             '.vital-card, .timeline-panel, .stat-panel, .precaution-pillar-card, ' +
-            '.next-day-planner-panel, .next-day-meal-card, .account-panel, ' +
+            '.next-day-planner-panel, .next-day-meal-tile, .account-panel, ' +
             '.brand-logo-card, .monthly-stat-card, .danger-zone-card, .food-siren-banner';
 
         const cards = scope.querySelectorAll(selector);
@@ -163,11 +128,11 @@
                         const el = entry.target;
                         el.classList.remove('reveal-pending');
                         el.classList.add('revealed', 'aeriva-card-pop');
-                        el.style.animationDelay = `${(idx % 4) * 55}ms`;
+                        el.style.animationDelay = `${(idx % 4) * 50}ms`;
                         revealObserver.unobserve(el);
                     }
                 });
-            }, { threshold: 0.05, rootMargin: '0px 0px -20px 0px' });
+            }, { threshold: 0.04, rootMargin: '0px 0px -15px 0px' });
         }
 
         cards.forEach((card) => {
@@ -175,18 +140,16 @@
             card.dataset.aerivaRevealed = '1';
             card.classList.add('scroll-reveal');
 
-            // Only animate via observer if card is inside a visible container
             const rect = card.getBoundingClientRect();
             const isVisibleInDOM = rect.width > 0 && rect.height > 0;
 
             if (isVisibleInDOM && revealObserver) {
                 card.classList.add('reveal-pending');
                 revealObserver.observe(card);
-                // Hard failsafe so card never stays invisible
                 setTimeout(() => {
                     card.classList.remove('reveal-pending');
                     card.classList.add('revealed');
-                }, 650);
+                }, 600);
             } else {
                 card.classList.add('revealed');
             }
@@ -202,7 +165,6 @@
         items.forEach((item, index) => {
             item.classList.remove('aeriva-row-enter');
             item.style.animationDelay = `${Math.min(index, 10) * 45}ms`;
-            // Trigger class cleanly on next frame
             requestAnimationFrame(() => item.classList.add('aeriva-row-enter'));
         });
     }
@@ -229,51 +191,66 @@
     }
 
     // -----------------------------------------------------------------------
-    // 5. RAF-THROTTLED PER-CARD TILT (ZERO GLOBAL MOUSEMOVE POLLING)
+    // 5. INNER FOREGROUND Z-DEPTH PARALLAX (CRISP CARDS, ZERO TEXT BLUR)
     // -----------------------------------------------------------------------
-    function initCardTilt() {
+    function bindInnerParallax(container, targetSelector, strengthX = 10, strengthY = 8, allowRotate3D = false) {
+        if (!container || container.dataset.innerParallaxBound) return;
+        container.dataset.innerParallaxBound = '1';
+
+        const target = container.querySelector(targetSelector);
+        if (!target) return;
+
+        let rafId = null;
+
+        container.addEventListener('pointermove', (e) => {
+            if (e.pointerType && e.pointerType !== 'mouse') return;
+            if (rafId) cancelAnimationFrame(rafId);
+
+            const cx = e.clientX;
+            const cy = e.clientY;
+
+            rafId = requestAnimationFrame(() => {
+                const rect = container.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const nx = ((cx - rect.left) / rect.width) - 0.5;
+                const ny = ((cy - rect.top) / rect.height) - 0.5;
+
+                const tx = (nx * strengthX).toFixed(1);
+                const ty = (ny * strengthY).toFixed(1);
+
+                if (allowRotate3D) {
+                    const rx = (-ny * 22).toFixed(1);
+                    const ry = (nx * 24).toFixed(1);
+                    target.style.transform = `perspective(680px) rotateX(${rx}deg) rotateY(${ry}deg) translate3d(${tx}px, ${ty}px, 16px) scale(1.1)`;
+                } else {
+                    target.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+                }
+            });
+        }, { passive: true });
+
+        container.addEventListener('pointerleave', () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            target.style.transform = '';
+        }, { passive: true });
+    }
+
+    function initInnerDepthParallax() {
         if (isTouchDevice) return;
 
-        const tiltCards = document.querySelectorAll(
-            '.vital-card, .precaution-pillar-card, .next-day-meal-card, .brand-logo-card, .arena-auth-card'
-        );
-
-        tiltCards.forEach((card) => {
-            if (card.dataset.tiltBound) return;
-            card.dataset.tiltBound = '1';
-            card.classList.add('tilt-card');
-
-            let rafId = null;
-
-            card.addEventListener('pointermove', (e) => {
-                if (e.pointerType && e.pointerType !== 'mouse') return;
-                if (rafId) cancelAnimationFrame(rafId);
-
-                const clientX = e.clientX;
-                const clientY = e.clientY;
-
-                rafId = requestAnimationFrame(() => {
-                    const rect = card.getBoundingClientRect();
-                    if (!rect.width || !rect.height) return;
-                    const x = (clientX - rect.left) / rect.width;
-                    const y = (clientY - rect.top) / rect.height;
-
-                    const tiltX = (y - 0.5) * -5;
-                    const tiltY = (x - 0.5) * 5;
-                    const shadowX = (5 - tiltY * 0.5).toFixed(1);
-                    const shadowY = (5 + tiltX * 0.5).toFixed(1);
-
-                    card.style.transform = `perspective(900px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) translateY(-2px)`;
-                    card.style.boxShadow = `${shadowX}px ${shadowY}px 0 var(--ink)`;
-                });
-            }, { passive: true });
-
-            card.addEventListener('pointerleave', () => {
-                if (rafId) cancelAnimationFrame(rafId);
-                card.style.transform = '';
-                card.style.boxShadow = '';
-            }, { passive: true });
+        // Interactive 3D trophy turntable on all Brand Logo cards
+        document.querySelectorAll('.brand-logo-card').forEach((card) => {
+            bindInnerParallax(card, '.brand-preview-svg', 6, 6, true);
         });
+
+        // Subtle Z-depth parallax on Health radial, Battery, Recovery moon & Trainer cutout
+        document.querySelectorAll('.vital-card').forEach((card) => {
+            bindInnerParallax(card, '.radial, .battery, .hydration-value', 7, 5, false);
+        });
+
+        const tab2Hero = document.querySelector('.tab2-hero-banner');
+        if (tab2Hero) {
+            bindInnerParallax(tab2Hero, '#trainerHeroCutout', -14, -8, false);
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -359,7 +336,6 @@
                                  (viewId === 'dashboardView1' ? document.querySelector('.welcome-strip') : null);
                     triggerHeroWipe(hero);
 
-                    // Reveal cards inside newly visible tab
                     view.querySelectorAll('.scroll-reveal').forEach((c, idx) => {
                         c.classList.remove('reveal-pending', 'aeriva-card-pop');
                         void c.offsetWidth;
@@ -367,7 +343,7 @@
                         c.style.animationDelay = `${(idx % 5) * 45}ms`;
                     });
 
-                    initCardTilt();
+                    initInnerDepthParallax();
                 }
             };
         }
@@ -381,7 +357,7 @@
                     panel.classList.remove('tab-flip-enter');
                     void panel.offsetWidth;
                     panel.classList.add('tab-flip-enter');
-                    initCardTilt();
+                    initInnerDepthParallax();
                 }
             };
         }
@@ -481,7 +457,7 @@
             if (!dash.classList.contains('hidden')) {
                 animateDashboardEntry();
                 initScrollReveals(dash);
-                initCardTilt();
+                initInnerDepthParallax();
                 initButtonPress();
             }
         });
@@ -527,12 +503,13 @@
     // -----------------------------------------------------------------------
     function init() {
         initButtonPress();
+        initHeroCube3D();
         initDynamicListStagger();
         initTabSwitchAnimation();
         initXPBurstHook();
         initScreenTransitionObserver();
-        initCardTilt();
-        playPageIntro();
+        initInnerDepthParallax();
+        animateVisibleStage();
         loadVideoManifest();
     }
 
