@@ -17,6 +17,14 @@ from PIL import Image
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
+import json as _json
+import re as _re
+
+from services.video_generator import (
+    EXERCISE_VIDEO_SPECS,
+    normalize_exercise_key,
+    generate_exercise_video,
+)
 
 from database.database import (
     Base,
@@ -1745,6 +1753,127 @@ def get_next_day_food_suggestions(authorization: str | None = Header(default=Non
 # SMART EXERCISE & FREE-TIME WORKOUT RECOMMENDATION
 # =========================================
 
+_EXERCISE_AI_CACHE: dict[tuple, tuple[float, dict]] = {}
+
+
+def _build_ai_routine_exercises(
+    schedule_summary: dict,
+    daily_calories: float,
+    net_calorie_balance: float,
+    steps: int,
+    goal: str,
+    recommended_mins: int,
+    fallback_workout: tuple[str, str, str, list],
+) -> tuple[str, str, str, list, bool]:
+    """
+    Calls Groq AI to select and tailor exercises directly to the user's daily routine
+    (wake, work/desk hours, meal windows, free window, sleep) + steps & calories.
+    Always returns exercises mapped to generated MP4 video keys.
+    """
+    fb_title, fb_intensity, fb_desc, fb_exercises = fallback_workout
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return fb_title, fb_intensity, fb_desc, fb_exercises, False
+
+    try:
+        from groq import Groq
+
+        client = Groq(api_key=api_key)
+        allowed_keys = list(EXERCISE_VIDEO_SPECS.keys())
+        now_str = datetime.now().strftime("%H:%M (%A)")
+        prompt = (
+            "You are AERIVA AI Fitness Coach. Build a personalized routine-aligned workout for this user.\n"
+            f"Current time: {now_str}\n"
+            f"User Goal: {goal}\n"
+            f"Daily Routine: Wake {schedule_summary.get('wake_up')}, Breakfast {schedule_summary.get('breakfast')}, "
+            f"Work {schedule_summary.get('work_start')}-{schedule_summary.get('work_end')}, "
+            f"Lunch {schedule_summary.get('lunch')}, Snack {schedule_summary.get('snack')}, "
+            f"Free Workout Window {schedule_summary.get('free_start')}-{schedule_summary.get('free_end')}, "
+            f"Dinner {schedule_summary.get('dinner')}, Sleep {schedule_summary.get('sleep')}\n"
+            f"Today's Food: {round(daily_calories)} kcal (Net Balance: {round(net_calorie_balance)} kcal)\n"
+            f"Today's Steps: {steps}\n"
+            f"Available workout duration: {recommended_mins} mins.\n\n"
+            "Pick 4 to 5 exercises specifically suited to their daily routine (for example: spinal/posture decompression if they work long desk hours, gentle mobility if near sleep, cardio/fat-burn if calorie surplus or low steps, morning salutation if waking window). "
+            f"Each exercise MUST set \"key\" strictly to one of: {allowed_keys}.\n"
+            "Respond ONLY with valid JSON matching:\n"
+            "{\n"
+            '  "workout_title": "short title",\n'
+            '  "intensity": "Low - Moderate" | "Moderate" | "High",\n'
+            '  "description": "2-sentence explanation referencing their actual routine times, calories, and steps",\n'
+            '  "exercises": [\n'
+            "    {\n"
+            '      "key": "one_of_allowed_keys",\n'
+            '      "name": "Display Exercise Name",\n'
+            '      "duration": "e.g. 5 mins",\n'
+            '      "reps": "e.g. 3 sets x 12 reps",\n'
+            '      "target_muscles": "Muscles targeted",\n'
+            '      "routine_reason": "Why this fits their schedule/routine today",\n'
+            '      "instructions": ["Step 1...", "Step 2...", "Step 3..."]\n'
+            "    }\n"
+            "  ]\n"
+            "}"
+        )
+
+        resp = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": "Return pure JSON only. No markdown fences."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.35,
+            max_tokens=900,
+            timeout=10.0,
+        )
+        raw = (resp.choices[0].message.content or "").strip()
+        raw = _re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=_re.IGNORECASE | _re.DOTALL).strip()
+        parsed = _json.loads(raw)
+
+        ai_exercises = []
+        for item in parsed.get("exercises", [])[:6]:
+            if not isinstance(item, dict) or not item.get("name"):
+                continue
+            norm_key = normalize_exercise_key(item.get("key", ""), item.get("name", ""))
+            spec = EXERCISE_VIDEO_SPECS[norm_key]
+            instr = item.get("instructions")
+            if not isinstance(instr, list) or not instr:
+                instr = list(spec["cues"])
+            ai_exercises.append({
+                "name": str(item["name"]).strip(),
+                "key": norm_key,
+                "duration": str(item.get("duration") or "5 mins"),
+                "reps": str(item.get("reps") or "3 sets × 12 reps"),
+                "target_muscles": str(item.get("target_muscles") or spec["muscles"]),
+                "routine_reason": str(item.get("routine_reason") or "Tailored to your daily schedule window."),
+                "instructions": [str(s) for s in instr[:4]],
+                "video_mp4": f"/static/videos/{spec['file']}",
+                "poster": f"/static/{spec['image']}",
+            })
+
+        if len(ai_exercises) >= 3:
+            return (
+                str(parsed.get("workout_title") or fb_title),
+                str(parsed.get("intensity") or fb_intensity),
+                str(parsed.get("description") or fb_desc),
+                ai_exercises,
+                True,
+            )
+    except Exception as e:
+        print("AI routine workout generation fallback:", e)
+
+    return fb_title, fb_intensity, fb_desc, fb_exercises, False
+
+
+@app.get("/exercise/video/{exercise_key}")
+def stream_or_generate_exercise_video(exercise_key: str):
+    """Returns playable H.264 MP4 workout demo generated from the character image."""
+    clean_key = exercise_key.replace(".mp4", "").replace("-", "_")
+    norm_key = normalize_exercise_key(clean_key)
+    video_path = generate_exercise_video(norm_key)
+    if not video_path or not video_path.exists():
+        raise HTTPException(status_code=404, detail="Exercise video unavailable")
+    return FileResponse(str(video_path), media_type="video/mp4")
+
+
 @app.post("/exercise/recommend")
 def get_exercise_recommendation(
     payload: dict,
@@ -1794,7 +1923,7 @@ def get_exercise_recommendation(
         # Net balance: food consumed minus maintenance baseline and step burn
         net_calorie_balance = round(daily_calories - (tdee_sedentary + step_burn), 1)
 
-        # 3. Schedule Check for Free Time Window Today
+        # 3. Schedule Check for Full Daily Routine Today
         days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         today_weekday = days[date.today().weekday()]
 
@@ -1808,9 +1937,24 @@ def get_exercise_recommendation(
                 )
                 .first()
             )
+            if not schedule:
+                schedule = db.query(DailySchedule).filter(DailySchedule.user_id == user.id).first()
 
         free_start = schedule.free_start_time if schedule and schedule.free_start_time else "17:30"
         free_end = schedule.free_end_time if schedule and schedule.free_end_time else "18:30"
+        schedule_summary = {
+            "day": today_weekday,
+            "wake_up": (schedule.wake_up_time if schedule and schedule.wake_up_time else "06:30"),
+            "breakfast": (schedule.breakfast_time if schedule and schedule.breakfast_time else "08:00"),
+            "work_start": (schedule.work_start_time if schedule and schedule.work_start_time else "09:00"),
+            "lunch": (schedule.lunch_time if schedule and schedule.lunch_time else "13:00"),
+            "work_end": (schedule.work_end_time if schedule and schedule.work_end_time else "17:30"),
+            "snack": (schedule.snack_time if schedule and schedule.snack_time else "16:30"),
+            "free_start": free_start,
+            "free_end": free_end,
+            "dinner": (schedule.dinner_time if schedule and schedule.dinner_time else "20:30"),
+            "sleep": (schedule.sleep_time if schedule and schedule.sleep_time else "22:30"),
+        }
 
         # Calculate free time window duration in minutes
         try:
@@ -1822,217 +1966,78 @@ def get_exercise_recommendation(
         except Exception:
             total_free_mins = 60
 
-        # 4. Tailor Exercise Time & Routines Based on Food & Steps
-        # Higher calorie surplus or low step count demands higher intensity workout
+        # 4. Compute baseline target burn/duration & fallback routine
         if daily_calories > 2100 or net_calorie_balance > 250 or (steps < 4000 and daily_calories > 1500):
             needed_burn = 280
-            # Target 35-40 mins, but capped at available free time
             recommended_mins = min(max(30, total_free_mins - 10), 40)
-            workout_title = "Metabolic Fat-Burn & Calisthenics Circuit"
-            intensity = "High"
-            desc = (
+            fb_title = "Metabolic Fat-Burn & Calisthenics Circuit"
+            fb_intensity = "High"
+            fb_desc = (
                 f"You consumed {round(daily_calories)} kcal today with {steps:,} steps walked (~{round(step_burn)} kcal burned). "
-                f"To offset the net surplus and accelerate lipid oxidation, dedicate {recommended_mins} minutes during your free window."
+                f"Tailored for your {free_start}–{free_end} free window after your {schedule_summary['work_start']}–{schedule_summary['work_end']} routine."
             )
-            exercises = [
-                {
-                    "name": "Dynamic Warmup & Arm Circles",
-                    "key": "warmup",
-                    "duration": "3 mins",
-                    "reps": "Continuous movement",
-                    "target_muscles": "Shoulders, Upper Back & Chest",
-                    "instructions": [
-                        "Stand upright with feet shoulder-width apart and extend arms straight out to sides.",
-                        "Make controlled circular motions with arms, gradually increasing circle size for 30s.",
-                        "Reverse circle direction, then add gentle torso rotations to awaken your spine."
-                    ]
-                },
-                {
-                    "name": "Jumping Jacks & High Knees",
-                    "key": "jumping_jacks",
-                    "duration": "8 mins",
-                    "reps": "4 sets × 45s work / 15s rest",
-                    "target_muscles": "Full Body Cardio & Calves",
-                    "instructions": [
-                        "Start with feet together and arms at sides. Jump feet wide while bringing arms overhead.",
-                        "Land softly on the balls of your feet and immediately jump back to starting position.",
-                        "Switch to high knees: drive knees upward alternately toward chest at a rapid pace."
-                    ]
-                },
-                {
-                    "name": "Bodyweight Air Squats & Alternating Lunges",
-                    "key": "squats",
-                    "duration": "10 mins",
-                    "reps": "4 sets × 15 reps each",
-                    "target_muscles": "Quadriceps, Glutes & Hamstrings",
-                    "instructions": [
-                        "Stand with feet shoulder-width apart, chest upright, and toes pointed slightly out.",
-                        "Hinge hips backward and bend knees until thighs are at least parallel to floor.",
-                        "Drive through heels to stand. Step forward into a lunge, bending both knees to 90 degrees."
-                    ]
-                },
-                {
-                    "name": "Mountain Climbers & Push-Ups",
-                    "key": "pushups",
-                    "duration": "8 mins",
-                    "reps": "3 sets × 12 reps",
-                    "target_muscles": "Chest, Triceps & Core",
-                    "instructions": [
-                        "Assume a high plank position with wrists directly under shoulders and body straight.",
-                        "Drive one knee toward chest and switch legs rapidly in a rhythmic running cadence.",
-                        "For push-ups: lower chest until 2 inches from floor, elbows at 45°, then press up explosively."
-                    ]
-                },
-                {
-                    "name": "Forearm Plank Holds",
-                    "key": "plank",
-                    "duration": "4 mins",
-                    "reps": "3 sets × 45s hold",
-                    "target_muscles": "Deep Abdominal Wall & Lower Back",
-                    "instructions": [
-                        "Rest forearms on the floor with elbows directly under shoulders, hands separated.",
-                        "Extend legs back, tuck pelvis slightly, and brace your core as if anticipating impact.",
-                        "Maintain a continuous straight line from crown of head to heels without sagging hips."
-                    ]
-                },
-                {
-                    "name": "Full Body Hamstring & Quad Stretch",
-                    "key": "stretching",
-                    "duration": "3 mins",
-                    "reps": "Cool-down recovery",
-                    "target_muscles": "Hamstrings, Quads & Lower Back",
-                    "instructions": [
-                        "Stand tall, bend one knee and grasp ankle behind you to stretch front of thigh for 30s.",
-                        "Extend one heel forward, hinge at the waist, and reach toward toes to stretch hamstring.",
-                        "Breathe deeply and smoothly to allow muscle fibers to relax and recover."
-                    ]
-                }
-            ]
+            fb_keys = ["warmup", "jumping_jacks", "squat", "pushup", "plank", "stretching"]
         elif steps >= 10000 or (daily_calories < 1400 and daily_calories > 0):
             needed_burn = 140
             recommended_mins = min(20, total_free_mins)
-            workout_title = "Active Recovery, Mobility & Core Flow"
-            intensity = "Low - Moderate"
-            desc = (
-                f"Fantastic daily activity! You logged {steps:,} steps (~{round(step_burn)} kcal burned) and kept nutrition balanced. "
-                f"A gentle {recommended_mins}-minute mobility and core routine during your free window will flush lactic acid and protect posture."
+            fb_title = "Active Recovery, Mobility & Core Flow"
+            fb_intensity = "Low - Moderate"
+            fb_desc = (
+                f"Great activity today ({steps:,} steps, ~{round(step_burn)} kcal burned). "
+                f"This {recommended_mins}-min decompression flow during {free_start}–{free_end} protects posture before {schedule_summary['sleep']} sleep."
             )
-            exercises = [
-                {
-                    "name": "Cat-Cow & Spine Decompression",
-                    "key": "cat_cow",
-                    "duration": "4 mins",
-                    "reps": "Controlled breathing",
-                    "target_muscles": "Erector Spinae & Thoracic Mobility",
-                    "instructions": [
-                        "Begin on all fours in tabletop position, wrists under shoulders and knees under hips.",
-                        "Inhale: Drop your belly toward the mat, lift your chest, chin, and tailbone (Cow Pose).",
-                        "Exhale: Pull your navel firmly to your spine, rounding back toward ceiling and tucking chin (Cat Pose)."
-                    ]
-                },
-                {
-                    "name": "Surya Namaskar (Sun Salutations)",
-                    "key": "surya_namaskar",
-                    "duration": "8 mins",
-                    "reps": "6 slow rounds",
-                    "target_muscles": "Full Body Mobility & Core",
-                    "instructions": [
-                        "Stand tall with palms joined in prayer position at chest (Pranamasana).",
-                        "Inhale: Raise arms overhead and gently arch backward (Hastauttanasana).",
-                        "Exhale: Fold forward from hips to touch feet, flowing through plank, cobra, and downward dog."
-                    ]
-                },
-                {
-                    "name": "Glute Bridges & Bird-Dog Core",
-                    "key": "glute_bridge",
-                    "duration": "5 mins",
-                    "reps": "3 sets × 12 reps",
-                    "target_muscles": "Gluteus Maximus, Hamstrings & Core",
-                    "instructions": [
-                        "Lie on your back with knees bent and feet flat on the floor hip-width apart.",
-                        "Drive through heels to lift hips until thighs and torso align; squeeze glutes at the top for 2s.",
-                        "For Bird-Dog: on all fours, simultaneously extend right arm forward and left leg backward."
-                    ]
-                },
-                {
-                    "name": "Child's Pose & Deep Hip Openers",
-                    "key": "child_pose",
-                    "duration": "3 mins",
-                    "reps": "Restorative stretches",
-                    "target_muscles": "Hips, Groin & Latissimus",
-                    "instructions": [
-                        "Kneel on the floor with big toes touching, spreading your knees wide apart.",
-                        "Lower your hips all the way back onto your heels and fold torso forward between thighs.",
-                        "Extend arms out on floor in front of you, rest forehead down, and take slow calming breaths."
-                    ]
-                }
-            ]
+            fb_keys = ["cat_cow", "surya_namaskar", "glute_bridge", "childs_pose"]
         else:
             needed_burn = 210
             recommended_mins = min(max(25, total_free_mins - 15), 30)
-            workout_title = "Cardio-Strength Interval Power Session"
-            intensity = "Moderate"
-            desc = (
-                f"You logged {round(daily_calories)} kcal and {steps:,} steps (~{round(step_burn)} kcal burned). "
-                f"Completing this {recommended_mins}-minute session during your free window ({free_start} – {free_end}) keeps your metabolism firing at peak efficiency."
+            fb_title = "Cardio-Strength Interval Power Session"
+            fb_intensity = "Moderate"
+            fb_desc = (
+                f"Logged {round(daily_calories)} kcal and {steps:,} steps (~{round(step_burn)} kcal burned). "
+                f"Optimized for your {free_start}–{free_end} free slot (between {schedule_summary['work_end']} work end and {schedule_summary['dinner']} dinner)."
             )
-            exercises = [
-                {
-                    "name": "Brisk Pace Warmup & Torso Twists",
-                    "key": "warmup",
-                    "duration": "3 mins",
-                    "reps": "Warmup",
-                    "target_muscles": "Spine Rotators & Dynamic Joints",
-                    "instructions": [
-                        "March briskly in place, swinging arms to increase blood circulation and body temperature.",
-                        "Plant feet shoulder-width and gently rotate torso left and right with relaxed arms."
-                    ]
-                },
-                {
-                    "name": "Bodyweight Squats to Overhead Reach",
-                    "key": "squats",
-                    "duration": "7 mins",
-                    "reps": "3 sets × 15 reps",
-                    "target_muscles": "Legs, Glutes & Shoulders",
-                    "instructions": [
-                        "Lower into a steady squat, keeping knees behind toes and chest lifted.",
-                        "As you push back up to standing, extend both arms straight overhead toward the sky."
-                    ]
-                },
-                {
-                    "name": "Incline Push-Ups / Knee Push-Ups",
-                    "key": "pushups",
-                    "duration": "6 mins",
-                    "reps": "3 sets × 10 reps",
-                    "target_muscles": "Pectorals & Triceps",
-                    "instructions": [
-                        "Place hands on an elevated ledge or keep knees grounded to maintain strict horizontal posture.",
-                        "Lower chest with control until elbows form a 90° angle, then push back to starting extension."
-                    ]
-                },
-                {
-                    "name": "Brisk Walk-Jog Intervals or Skipping",
-                    "key": "jumping_jacks",
-                    "duration": "8 mins",
-                    "reps": "30s sprint / 30s walk",
-                    "target_muscles": "Cardiovascular Endurance & Calves",
-                    "instructions": [
-                        "Alternate between 30 seconds of high-intensity jogging or skipping and 30 seconds of brisk walking.",
-                        "Maintain a steady rhythmic breath and land softly on the balls of your feet."
-                    ]
-                },
-                {
-                    "name": "Full Body Spine & Shoulder Release",
-                    "key": "stretching",
-                    "duration": "3 mins",
-                    "reps": "Cool-down",
-                    "target_muscles": "Full Body Posterior Chain",
-                    "instructions": [
-                        "Interlace fingers and stretch arms upward, taking deep diaphragmatic inhales.",
-                        "Bend softly from side to side to elongate the ribcage and decompress spine."
-                    ]
-                }
-            ]
+            fb_keys = ["warmup", "squat", "pushup", "jumping_jacks", "stretching"]
+
+        fb_exercises = []
+        for k in fb_keys:
+            spec = EXERCISE_VIDEO_SPECS[k]
+            fb_exercises.append({
+                "name": spec["title"].title(),
+                "key": k,
+                "duration": "5 mins",
+                "reps": "3 sets × 12 reps",
+                "target_muscles": spec["muscles"].title(),
+                "routine_reason": f"Matches your {free_start}–{free_end} workout slot & daily routine.",
+                "instructions": list(spec["cues"]),
+                "video_mp4": f"/static/videos/{spec['file']}",
+                "poster": f"/static/{spec['image']}",
+            })
+
+        cache_key = (
+            user.id if user else 0,
+            str(date.today()),
+            round(daily_calories / 100),
+            steps // 1000,
+            tuple(schedule_summary.values()),
+            goal,
+        )
+        now_ts = time.time()
+        cached_entry = _EXERCISE_AI_CACHE.get(cache_key)
+        if cached_entry and (now_ts - cached_entry[0]) < 300:
+            res_payload = dict(cached_entry[1])
+            res_payload["steps_walked"] = steps
+            res_payload["daily_calories"] = round(daily_calories)
+            return res_payload
+
+        workout_title, intensity, desc, exercises, ai_generated = _build_ai_routine_exercises(
+            schedule_summary=schedule_summary,
+            daily_calories=daily_calories,
+            net_calorie_balance=net_calorie_balance,
+            steps=steps,
+            goal=goal,
+            recommended_mins=recommended_mins,
+            fallback_workout=(fb_title, fb_intensity, fb_desc, fb_exercises),
+        )
 
         # Calculate exact free time schedule window
         try:
@@ -2044,20 +2049,24 @@ def get_exercise_recommendation(
         except Exception:
             exercise_slot = f"{free_start} ({recommended_mins} mins)"
 
-        return {
+        result_payload = {
             "recommended_duration_minutes": recommended_mins,
             "target_calories_to_burn": needed_burn,
             "intensity": intensity,
             "workout_name": workout_title,
             "free_time_slot": exercise_slot,
             "full_free_window": f"{free_start} – {free_end}",
+            "routine_summary": schedule_summary,
+            "ai_generated": ai_generated,
             "description": desc,
             "daily_calories": round(daily_calories),
             "steps_walked": steps,
             "steps_calories_burned": round(step_burn),
             "net_calorie_balance": round(net_calorie_balance),
-            "exercises": exercises
+            "exercises": exercises,
         }
+        _EXERCISE_AI_CACHE[cache_key] = (now_ts, result_payload)
+        return result_payload
 
     finally:
         db.close()

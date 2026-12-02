@@ -2877,6 +2877,125 @@ function loadScheduledWorkout() {
 // Calculates exact required burn and minutes based on Food Intake + Steps Walked + Schedule Free Window
 let lastRecommendedWorkoutDuration = 30;
 let currentWorkoutName = "Active Recovery & Mobility Flow";
+let selectedMoveVideoIndex = 0;
+
+const EXERCISE_VIDEO_FILES = {
+    "pushup": "/static/videos/pushup.mp4",
+    "pushups": "/static/videos/pushup.mp4",
+    "squat": "/static/videos/squat.mp4",
+    "squats": "/static/videos/squat.mp4",
+    "plank": "/static/videos/plank.mp4",
+    "jumping_jacks": "/static/videos/jumping-jacks.mp4",
+    "cat_cow": "/static/videos/cat-cow.mp4",
+    "glute_bridge": "/static/videos/glute-bridge.mp4",
+    "glute_bridges": "/static/videos/glute-bridge.mp4",
+    "childs_pose": "/static/videos/childs-pose.mp4",
+    "child_pose": "/static/videos/childs-pose.mp4",
+    "surya_namaskar": "/static/videos/surya-namaskar.mp4",
+    "warmup": "/static/videos/warmup.mp4",
+    "walk_jog": "/static/videos/walk-jog.mp4",
+    "stretching": "/static/videos/stretching.mp4"
+};
+
+function getExerciseVideoUrl(key, name, explicitUrl) {
+    if (explicitUrl && typeof explicitUrl === "string") return explicitUrl;
+    const k = (key || "").toLowerCase().trim();
+    if (EXERCISE_VIDEO_FILES[k]) return EXERCISE_VIDEO_FILES[k];
+    const n = (name || "").toLowerCase();
+    if (n.includes("push")) return EXERCISE_VIDEO_FILES.pushup;
+    if (n.includes("squat") || n.includes("lunge")) return EXERCISE_VIDEO_FILES.squat;
+    if (n.includes("plank") || n.includes("core")) return EXERCISE_VIDEO_FILES.plank;
+    if (n.includes("jump") || n.includes("jack") || n.includes("high knee")) return EXERCISE_VIDEO_FILES.jumping_jacks;
+    if (n.includes("walk") || n.includes("jog")) return EXERCISE_VIDEO_FILES.walk_jog;
+    if (n.includes("cat") || n.includes("cow") || n.includes("spine")) return EXERCISE_VIDEO_FILES.cat_cow;
+    if (n.includes("glute") || n.includes("bridge") || n.includes("bird")) return EXERCISE_VIDEO_FILES.glute_bridge;
+    if (n.includes("child") || n.includes("hip")) return EXERCISE_VIDEO_FILES.childs_pose;
+    if (n.includes("surya") || n.includes("sun")) return EXERCISE_VIDEO_FILES.surya_namaskar;
+    if (n.includes("warm") || n.includes("twist")) return EXERCISE_VIDEO_FILES.warmup;
+    if (n.includes("stretch") || n.includes("cool") || n.includes("mobility")) return EXERCISE_VIDEO_FILES.stretching;
+    return EXERCISE_VIDEO_FILES.squat;
+}
+
+function selectMovePreviewExercise(idx) {
+    if (!activeWorkoutExercises || !activeWorkoutExercises.length) return;
+    selectedMoveVideoIndex = Math.max(0, Math.min(idx, activeWorkoutExercises.length - 1));
+    const ex = activeWorkoutExercises[selectedMoveVideoIndex];
+    const videoUrl = getExerciseVideoUrl(ex.key, ex.name, ex.video_mp4);
+
+    const player = document.getElementById("moveInlineVideoPlayer");
+    const miniPlayer = document.getElementById("moveCoachMiniVideo");
+    const titleEl = document.getElementById("moveVideoActiveTitle");
+    const reasonEl = document.getElementById("moveVideoRoutineReason");
+    const playBtn = document.getElementById("movePreviewPlayBtn");
+
+    if (player && player.getAttribute("src") !== videoUrl) {
+        player.setAttribute("src", videoUrl);
+        player.load();
+        player.play().catch(() => {});
+    } else if (player) {
+        player.play().catch(() => {});
+    }
+    if (miniPlayer && miniPlayer.getAttribute("src") !== videoUrl) {
+        miniPlayer.setAttribute("src", videoUrl);
+        miniPlayer.load();
+        miniPlayer.play().catch(() => {});
+    }
+    if (playBtn) playBtn.textContent = "⏸";
+    if (titleEl) titleEl.textContent = `🎬 AI VIDEO · ${(ex.name || "EXERCISE").toUpperCase()}`;
+    if (reasonEl) {
+        reasonEl.textContent = ex.routine_reason
+            ? `🤖 AI Routine Fit: ${ex.routine_reason}`
+            : `🎯 ${ex.target_muscles || "Full Body"} · ${ex.duration} · ${ex.reps}`;
+    }
+
+    document.querySelectorAll("#moveInlineVideoChips .move-video-chip").forEach((chip, i) => {
+        chip.classList.toggle("active", i === selectedMoveVideoIndex);
+    });
+}
+
+function setMovePreviewSpeed(rate, btnEl) {
+    const player = document.getElementById("moveInlineVideoPlayer");
+    if (player) player.playbackRate = rate;
+    document.querySelectorAll("#moveInlineVideoStage .move-video-controls .move-speed-btn").forEach(b => {
+        if (b.id !== "movePreviewPlayBtn") b.classList.remove("active");
+    });
+    if (btnEl) btnEl.classList.add("active");
+}
+
+function toggleMovePreviewPlayback() {
+    const player = document.getElementById("moveInlineVideoPlayer");
+    const btn = document.getElementById("movePreviewPlayBtn");
+    if (!player) return;
+    if (player.paused) {
+        player.play().catch(() => {});
+        if (btn) btn.textContent = "⏸";
+    } else {
+        player.pause();
+        if (btn) btn.textContent = "▶";
+    }
+}
+
+function setPopupVideoSpeed(rate, btnEl) {
+    const player = document.getElementById("popupStepVideoPlayer");
+    if (player) player.playbackRate = rate;
+    document.querySelectorAll("#popupDiagramBox .move-speed-btn").forEach(b => {
+        if (b.id !== "popupVideoPlayBtn") b.classList.remove("active");
+    });
+    if (btnEl) btnEl.classList.add("active");
+}
+
+function togglePopupVideoPlayback() {
+    const player = document.getElementById("popupStepVideoPlayer");
+    const btn = document.getElementById("popupVideoPlayBtn");
+    if (!player) return;
+    if (player.paused) {
+        player.play().catch(() => {});
+        if (btn) btn.textContent = "⏸";
+    } else {
+        player.pause();
+        if (btn) btn.textContent = "▶";
+    }
+}
 
 async function loadSmartExerciseRecommender(overrideCalories = null) {
     const timeElem = document.getElementById("scheduledWorkoutTime");
@@ -2888,6 +3007,8 @@ async function loadSmartExerciseRecommender(overrideCalories = null) {
     const breakdownList = document.getElementById("exerciseBreakdownList");
     const btnElem = document.getElementById("workoutCompleteBtn");
     const exerciseStat = document.getElementById("exerciseStat");
+    const kickerEl = document.getElementById("moveAiCoachKicker");
+    const routinePillEl = document.getElementById("moveRoutineSummaryPill");
 
     if (!routineElem) return;
 
@@ -2923,6 +3044,16 @@ async function loadSmartExerciseRecommender(overrideCalories = null) {
             if (stepsVal) stepsVal.textContent = `~${data.steps_calories_burned} kcal (${data.steps_walked.toLocaleString()} st)`;
             if (burnVal) burnVal.textContent = `~${data.target_calories_to_burn} kcal`;
 
+            if (kickerEl) {
+                kickerEl.textContent = data.ai_generated
+                    ? "🤖 AI PERSONALIZED ROUTINE COACH · LIVE"
+                    : "⚡ ROUTINE-SYNCED AI EXERCISE COACH";
+            }
+            if (routinePillEl && data.routine_summary) {
+                const rs = data.routine_summary;
+                routinePillEl.textContent = `Routine (${rs.day}): Wake ${rs.wake_up} · Work ${rs.work_start}-${rs.work_end} · Free ${rs.free_start}-${rs.free_end} · Sleep ${rs.sleep}`;
+            }
+
             const intensityIcon = data.intensity === "High" ? "🔥" : data.intensity === "Moderate" ? "⚡" : "🌿";
             if (routineElem) {
                 routineElem.innerHTML = `<span>${intensityIcon} ${escapeHTML(data.workout_name)}</span> <span style="font-size: 11px; color: #67E8F9; font-weight: 700; margin-left: 6px;">(${data.recommended_duration_minutes} min)</span>`;
@@ -2931,7 +3062,7 @@ async function loadSmartExerciseRecommender(overrideCalories = null) {
 
             activeWorkoutExercises = (data.exercises && data.exercises.length > 0) ? data.exercises : DEFAULT_POPUP_EXERCISES;
 
-            // Render sequential overview on Dashboard 2
+            // Render sequential overview & inline Move video selector on Dashboard 2
             if (breakdownList) {
                 renderDashboardExerciseOverview(activeWorkoutExercises, breakdownList, btnElem, exerciseStat);
             }
@@ -4299,6 +4430,19 @@ function renderDashboardExerciseOverview(exercises, container, btnElem, exercise
         `;
     }).join("");
 
+    // Populate inline AI video exercise chips & auto-load active video inside Move
+    const chipsWrap = document.getElementById("moveInlineVideoChips");
+    if (chipsWrap) {
+        chipsWrap.innerHTML = exercises.map((ex, idx) => `
+            <button type="button" class="move-video-chip ${idx === 0 ? 'active' : ''}"
+                onclick="selectMovePreviewExercise(${idx})">
+                ▶ ${escapeHTML(ex.name)}
+            </button>
+        `).join("");
+        const initialIdx = (!isFinished && prog.currentStep < exercises.length) ? prog.currentStep : 0;
+        selectMovePreviewExercise(initialIdx);
+    }
+
     // Update main Exercise Mode launch button on Dashboard 2
     const launchBtn = document.getElementById("launchExerciseModeBtn");
     if (launchBtn) {
@@ -4403,6 +4547,10 @@ function closeExerciseModePopup() {
     if (videoPlayer) {
         videoPlayer.pause();
     }
+    const stepVid = document.getElementById("popupStepVideoPlayer");
+    if (stepVid) {
+        stepVid.pause();
+    }
     const modal = document.getElementById("exerciseModePopupModal");
     if (modal) {
         modal.classList.add("hidden");
@@ -4483,24 +4631,40 @@ function renderPopupExerciseStep() {
     if (badgeEl) badgeEl.textContent = `⚡ ${ordinal.toUpperCase()} EXERCISE · ACTIVE`;
     if (timingEl) timingEl.textContent = `${curEx.duration} · ${curEx.reps}`;
 
-    // Render real high-resolution posture image inside #popupDiagramBox
+    // Render real AI-generated exercise MP4 video (NEVER static image!) inside #popupDiagramBox
     if (diagramEl) {
         diagramEl.classList.remove("hidden");
-        const characterImg = getExerciseCharacterImage(curEx.key, curEx.name);
+        const videoUrl = getExerciseVideoUrl(curEx.key, curEx.name, curEx.video_mp4);
         const initialCue = getExerciseInitialCue(curEx.key, curEx.name);
         diagramEl.innerHTML = `
-            <div class="exercise-photo-stage">
-                <img src="${characterImg}" alt="${escapeHTML(curEx.name)}" class="exercise-photo-img" />
+            <div class="popup-ai-video-box">
+                <video id="popupStepVideoPlayer" class="exercise-demo-video"
+                    src="${videoUrl}" autoplay loop muted playsinline preload="auto"></video>
                 <div class="photo-badges-overlay">
                     <span class="photo-badge-cue">${escapeHTML(initialCue)}</span>
-                    <span class="photo-badge-status">OPTIMAL POSTURE</span>
+                    <span class="photo-badge-status">AI VIDEO DEMO</span>
                 </div>
-                <div class="photo-caption-bar">
-                    <span class="photo-caption-dot">●</span>
-                    <span>COACH POSTURE TECHNIQUE GUIDE · ${escapeHTML((curEx.name || 'EXERCISE').toUpperCase())}</span>
+                <div class="popup-video-controls-strip">
+                    <span class="popup-video-mode-tag">🎬 ${escapeHTML((curEx.name || "EXERCISE").toUpperCase())}</span>
+                    <div class="move-video-controls">
+                        <button type="button" class="move-speed-btn" onclick="setPopupVideoSpeed(0.5, this)">0.5x</button>
+                        <button type="button" class="move-speed-btn active" onclick="setPopupVideoSpeed(1.0, this)">1.0x</button>
+                        <button type="button" class="move-speed-btn" onclick="setPopupVideoSpeed(1.5, this)">1.5x</button>
+                        <button type="button" class="move-speed-btn" id="popupVideoPlayBtn" onclick="togglePopupVideoPlayback()">⏸</button>
+                    </div>
                 </div>
             </div>
         `;
+        const stepVid = document.getElementById("popupStepVideoPlayer");
+        if (stepVid) {
+            stepVid.onerror = () => mountCartoonVideoPlayer(diagramEl, curEx.key, curEx.name);
+            stepVid.play().catch(() => {});
+        }
+    }
+
+    const reasonTextEl = document.getElementById("popupWorkoutReasonText");
+    if (reasonTextEl && curEx.routine_reason) {
+        reasonTextEl.textContent = `🤖 ${curEx.routine_reason}`;
     }
 
     if (nameEl) nameEl.textContent = curEx.name;

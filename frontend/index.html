@@ -16,7 +16,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg">
     <link rel="alternate icon" href="/static/favicon.ico">
-    <link rel="stylesheet" href="/static/style.css?v=32.0">
+    <link rel="stylesheet" href="/static/style.css?v=33.0">
     <link rel="stylesheet" href="/static/aeriva-3d.css?v=19.0">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1209,16 +1209,19 @@
                             <div class="trainer-avatar-banner"
                                 style="display: flex; align-items: center; gap: 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.35); padding: 10px 14px; border-radius: 14px; margin-bottom: 14px;">
                                 <div
-                                    style="width: 46px; height: 46px; border-radius: 50%; overflow: hidden; border: 2px solid #22D3EE; flex-shrink: 0; box-shadow: 0 0 14px rgba(34, 211, 238, 0.55); background: #0F172A;">
-                                    <img src="/static/athlete-squat.jpg" alt="AERIVA Fitness Coach"
-                                        style="width: 100%; height: 100%; object-fit: cover; object-position: top center;">
+                                    style="width: 56px; height: 42px; border-radius: 10px; overflow: hidden; border: 2px solid #22D3EE; flex-shrink: 0; box-shadow: 0 0 14px rgba(34, 211, 238, 0.45); background: #0F172A;">
+                                    <video id="moveCoachMiniVideo" src="/static/videos/squat.mp4" autoplay loop muted
+                                        playsinline
+                                        style="width: 100%; height: 100%; object-fit: cover;"></video>
                                 </div>
-                                <div>
-                                    <div
+                                <div style="flex: 1;">
+                                    <div id="moveAiCoachKicker"
                                         style="font-size: 10.5px; font-weight: 800; color: #22D3EE; letter-spacing: 0.08em; text-transform: uppercase;">
-                                        AERIVA AI FITNESS COACH</div>
-                                    <div style="font-size: 12.5px; font-weight: 700; color: #F8FAFC;">Custom Visual
-                                        Technique &amp; Movement Demo Active</div>
+                                        🤖 AI ROUTINE EXERCISE COACH</div>
+                                    <div id="moveRoutineSummaryPill"
+                                        style="font-size: 12px; font-weight: 700; color: #F8FAFC; line-height: 1.35;">
+                                        Analyzing your daily routine, free slot &amp; calories...
+                                    </div>
                                 </div>
                             </div>
 
@@ -1227,8 +1230,31 @@
                                 Prescribed Workout Routine
                             </div>
                             <div id="scheduledWorkoutDesc"
-                                style="font-size: 12px; color: #94A3B8; margin-bottom: 16px; line-height: 1.5;">
-                                Calculated dynamically according to your food intake and steps walked.
+                                style="font-size: 12px; color: #CBD5E1; margin-bottom: 14px; line-height: 1.5;">
+                                Calculated dynamically by AI according to your daily routine, food intake, and steps walked.
+                            </div>
+
+                            <!-- INLINE AI EXERCISE VIDEO PLAYER (LIVE MOTION DEMO IN MOVE) -->
+                            <div class="move-ai-video-stage" id="moveInlineVideoStage">
+                                <div class="move-video-top-row">
+                                    <span class="move-video-badge" id="moveVideoActiveTitle">🎬 AI VIDEO · SELECT EXERCISE</span>
+                                    <div class="move-video-controls">
+                                        <button type="button" class="move-speed-btn" onclick="setMovePreviewSpeed(0.5, this)">0.5x</button>
+                                        <button type="button" class="move-speed-btn active" onclick="setMovePreviewSpeed(1.0, this)">1.0x</button>
+                                        <button type="button" class="move-speed-btn" onclick="setMovePreviewSpeed(1.5, this)">1.5x</button>
+                                        <button type="button" class="move-speed-btn" id="movePreviewPlayBtn" onclick="toggleMovePreviewPlayback()">⏸</button>
+                                    </div>
+                                </div>
+                                <div class="move-video-frame-wrap">
+                                    <video id="moveInlineVideoPlayer" class="move-video-player" src="/static/videos/squat.mp4"
+                                        autoplay loop muted playsinline preload="auto"></video>
+                                </div>
+                                <div class="move-video-reason" id="moveVideoRoutineReason">
+                                    Tap any AI-suggested exercise below to watch its step-by-step generated demonstration video.
+                                </div>
+                                <div class="move-video-chips" id="moveInlineVideoChips">
+                                    <!-- Populated dynamically with AI-suggested exercise video pills -->
+                                </div>
                             </div>
 
                             <!-- EXERCISES OVERVIEW PREVIEW -->
@@ -2862,7 +2888,7 @@
     </div>
 
 
-    <script src="/static/app.js?v=33.0"></script>
+    <script src="/static/app.js?v=34.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="/static/aeriva-animations.js?v=29.0" defer></script>
 
